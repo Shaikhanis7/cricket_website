@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Crease Master — Cricket Bat &amp; Ball Game</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23c92a2a' stroke='%237f1d1d' stroke-width='2'/%3E%3Cpath d='M9 9 Q16 16 23 23' stroke='%23f8fafc' stroke-width='2' stroke-dasharray='3 2' fill='none'/%3E%3C/svg%3E" />
+  <meta name="description" content="Play Crease Master, a fast-paced browser cricket bat-and-ball game. Time your drives, pulls, and lofted sixes against swing, spin, and pace bowlers." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Full-viewport Canvas -->
+    <canvas id="gameCanvas" aria-label="Crease Master cricket pitch"></canvas>
+
+    <!-- Broadcast HUD Overlay (visible during play) -->
+    <header id="hud" class="hud hidden" aria-live="polite">
+      <div class="scoreboard">
+        <div class="score-block score-main">
+          <span class="label">SCORE</span>
+          <span id="scoreValue" class="value">0/0</span>
+        </div>
+        <div class="divider"></div>
+        <div class="score-block">
+          <span class="label">OVERS</span>
+          <span id="oversValue" class="value">0.0</span>
+        </div>
+        <div class="divider"></div>
+        <div class="score-block">
+          <span class="label">BEST</span>
+          <span id="bestValue" class="value">0</span>
+        </div>
+        <div class="divider hide-xs"></div>
+        <div class="score-block hide-xs">
+          <span class="label">MODE</span>
+          <span id="modeValue" class="value mode-tag">2 OVERS</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div id="deliveryTracker" class="delivery-tracker" aria-label="Current over balls"></div>
+        <button id="muteBtn" class="icon-btn" type="button" aria-label="Toggle sound" title="Toggle sound">
+          <svg id="soundOnIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="soundOffIcon" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+        <button id="restartBtn" class="icon-btn" type="button" aria-label="Restart match" title="Restart match">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Bowler / Ball Type Pill -->
+    <div id="ballInfo" class="ball-info hidden">
+      <span id="ballTypeLabel" class="ball-type">FAST SEAM</span>
+      <span id="ballSpeedLabel" class="ball-speed">138 km/h</span>
+    </div>
+
+    <!-- Shot Result Banner -->
+    <div id="callBanner" class="call-banner hidden" aria-live="assertive">
+      <span id="callMain" class="call-main">SIX!</span>
+      <span id="callSub" class="call-sub">PERFECT TIMING</span>
+    </div>
+
+    <!-- Mobile / On-Screen Shot Controls -->
+    <div id="shotControls" class="shot-controls hidden">
+      <button id="btnPull" class="shot-btn" type="button" data-shot="left">
+        <span class="shot-key">A / ←</span>
+        <span class="shot-name">ON SIDE</span>
+      </button>
+      <button id="btnDrive" class="shot-btn shot-btn-primary" type="button" data-shot="center">
+        <span class="shot-key">SPACE</span>
+        <span class="shot-name">STRAIGHT</span>
+      </button>
+      <button id="btnCover" class="shot-btn" type="button" data-shot="right">
+        <span class="shot-key">D / →</span>
+        <span class="shot-name">OFF SIDE</span>
+      </button>
+    </div>
+
+    <!-- Start Overlay -->
+    <main id="startOverlay" class="overlay">
+      <div class="overlay-card start-card">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+            <rect x="20" y="6" width="8" height="22" rx="3" fill="#e6c48a" stroke="#5d3f1d" stroke-width="2" />
+            <rect x="22" y="28" width="4" height="14" rx="2" fill="#2c3e2e" />
+            <circle cx="34" cy="18" r="6" fill="#c92a2a" stroke="#7f1d1d" stroke-width="1.5" />
+            <path d="M30 14 Q34 18 38 22" stroke="#f8fafc" stroke-width="1.2" stroke-dasharray="2 2" />
+          </svg>
+        </div>
+        <h1>CREASE MASTER</h1>
+        <p class="subtitle">Read the pitch marker, pick your side, and time the willow through the gaps.</p>
+
+        <div class="mode-selector" role="group" aria-label="Select match format">
+          <button class="mode-btn active" type="button" data-mode="blitz">
+            <strong>2 Overs</strong>
+            <span>12 balls · 3 wkts</span>
+          </button>
+          <button class="mode-btn" type="button" data-mode="classic">
+            <strong>5 Overs</strong>
+            <span>30 balls · 5 wkts</span>
+          </button>
+          <button class="mode-btn" type="button" data-mode="endless">
+            <strong>Endless</strong>
+            <span>Until all out</span>
+          </button>
+        </div>
+
+        <button id="playBtn" class="cta-btn" type="button">PLAY MATCH</button>
+
+        <div class="controls-hint">
+          <span><kbd>Click</kbd> / <kbd>Space</kbd> Straight</span>
+          <span><kbd>A</kbd> / <kbd>←</kbd> On Side</span>
+          <span><kbd>D</kbd> / <kbd>→</kbd> Off Side</span>
+          <span><kbd>W</kbd> / <kbd>Shift</kbd> Lofted</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- Game Over Overlay -->
+    <section id="gameOverOverlay" class="overlay hidden" aria-label="Match summary">
+      <div class="overlay-card summary-card">
+        <p id="summaryTag" class="summary-tag">INNINGS COMPLETE</p>
+        <h2 id="finalScore" class="final-score">42/2</h2>
+        <p id="finalMeta" class="final-meta">2.0 Overs · Strike Rate 350.0</p>
+
+        <div class="stats-grid">
+          <div class="stat-item">
+            <span class="stat-label">BEST</span>
+            <span id="summaryBest" class="stat-val">42</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">FOURS</span>
+            <span id="summaryFours" class="stat-val">3</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">SIXES</span>
+            <span id="summarySixes" class="stat-val">4</span>
+          </div>
+        </div>
+
+        <div class="summary-actions">
+          <button id="playAgainBtn" class="cta-btn" type="button">PLAY AGAIN</button>
+          <button id="menuBtn" class="secondary-btn" type="button">CHANGE MODE</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
