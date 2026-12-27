@@ -3,24 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Crease Master 3D — Cricket Bat &amp; Ball Game</title>
+  <title>Crease Master 3D — Bat &amp; Bowl Cricket Game</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23c92a2a' stroke='%237f1d1d' stroke-width='2'/%3E%3Cpath d='M9 9 Q16 16 23 23' stroke='%23f8fafc' stroke-width='2' stroke-dasharray='3 2' fill='none'/%3E%3C/svg%3E" />
-  <meta name="description" content="Play Crease Master 3D, a fast-paced 3D cricket bat-and-ball game with swipe controls, cover drives, pulls, cuts, sweeps, helicopter shots, and scoops." />
+  <meta name="description" content="Play Crease Master 3D — bat and bowl in a rich 3D cricket stadium with 14 authentic shots, 9 deliveries, swipe controls, and an AI opponent." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <div id="app" class="app-shell">
     <!-- Full-viewport 3D Perspective Canvas -->
     <canvas id="gameCanvas" aria-label="Crease Master 3D cricket stadium"></canvas>
 
-    <!-- Broadcast HUD Overlay (visible during play) -->
+    <!-- Broadcast HUD Overlay -->
     <header id="hud" class="hud hidden" aria-live="polite">
       <div class="scoreboard">
         <div class="score-block score-main">
-          <span class="label">SCORE</span>
+          <span id="roleBadge" class="label role-label">BATTING</span>
           <span id="scoreValue" class="value">0/0</span>
         </div>
         <div class="divider"></div>
@@ -30,7 +30,7 @@
         </div>
         <div class="divider"></div>
         <div class="score-block">
-          <span class="label">BEST</span>
+          <span id="targetLabel" class="label">BEST</span>
           <span id="bestValue" class="value">0</span>
         </div>
         <div class="divider hide-xs"></div>
@@ -54,8 +54,14 @@
             <line x1="17" y1="9" x2="23" y2="15"></line>
           </svg>
         </button>
+        <button id="switchRoleBtn" class="icon-btn" type="button" aria-label="Main menu" title="Main menu">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12L12 3l9 9"></path>
+            <path d="M5 10v10h14V10"></path>
+          </svg>
+        </button>
         <button id="restartBtn" class="icon-btn" type="button" aria-label="Restart match" title="Restart match">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
             <path d="M3 3v5h5"></path>
           </svg>
@@ -63,13 +69,13 @@
       </div>
     </header>
 
-    <!-- Bowler / Ball Type Pill -->
+    <!-- Delivery / Status Pill -->
     <div id="ballInfo" class="ball-info hidden">
       <span id="ballTypeLabel" class="ball-type">FAST SEAM</span>
       <span id="ballSpeedLabel" class="ball-speed">138 km/h</span>
     </div>
 
-    <!-- Loft Toggle (compact) -->
+    <!-- Loft Toggle (visible while batting) -->
     <div id="powerToggleWrap" class="power-toggle-wrap hidden">
       <button id="loftToggleBtn" class="loft-toggle" type="button" aria-pressed="false" title="Toggle Lofted Shots (Shift)">
         <span class="loft-dot"></span>
@@ -77,23 +83,55 @@
       </button>
     </div>
 
-    <!-- Shot Result Callout -->
+    <!-- Shot / Wicket Callout Banner -->
     <div id="callBanner" class="call-banner hidden" aria-live="assertive">
       <span id="callMain" class="call-main">SIX!</span>
       <span id="callSub" class="call-sub">HELICOPTER · PERFECT</span>
     </div>
 
-    <!-- Sleek Single-Line Shot Bar -->
+    <!-- Bowling Speed & Release Meter (visible while bowling) -->
+    <div id="bowlMeterWrap" class="bowl-meter-wrap hidden">
+      <div class="bowl-meter-track">
+        <div class="bowl-zone-red"></div>
+        <div class="bowl-zone-gold"></div>
+        <div class="bowl-zone-green"></div>
+        <div id="bowlNeedle" class="bowl-needle"></div>
+      </div>
+      <div class="bowl-meter-meta">
+        <span id="bowlAimHint">TAP PITCH TO AIM</span>
+        <button id="bowlActionBtn" class="bowl-action-btn" type="button">BOWL</button>
+      </div>
+    </div>
+
+    <!-- Batting Shot Bar (14 Authentic Cricket Shots) -->
     <div id="shotControls" class="shot-controls hidden" role="group" aria-label="Cricket shots">
-      <button class="shot-btn" type="button" data-shot="sweep" title="Sweep (Swipe ↙ or 1)">SWEEP</button>
-      <button class="shot-btn" type="button" data-shot="pull" title="Pull (Swipe ← or A)">PULL</button>
-      <button class="shot-btn" type="button" data-shot="ondrive" title="On Drive (Swipe ↖ or Q)">ON</button>
-      <button class="shot-btn shot-btn-primary" type="button" data-shot="straight" title="Straight Drive (Swipe ↑ or Space)">STRAIGHT</button>
-      <button class="shot-btn" type="button" data-shot="cover" title="Cover Drive (Swipe ↗ or E)">COVER</button>
-      <button class="shot-btn" type="button" data-shot="cut" title="Cut Shot (Swipe → or D)">CUT</button>
-      <button class="shot-btn shot-btn-accent" type="button" data-shot="helicopter" title="Helicopter Shot (Swipe ↘ or H)">HELI</button>
-      <button class="shot-btn" type="button" data-shot="scoop" title="Dilscoop (Swipe ↓ or S)">SCOOP</button>
+      <button class="shot-btn" type="button" data-shot="sweep" title="Sweep (1)">SWEEP</button>
+      <button class="shot-btn" type="button" data-shot="reverse" title="Reverse Sweep (R)">REV</button>
+      <button class="shot-btn" type="button" data-shot="pull" title="Pull (A / ←)">PULL</button>
+      <button class="shot-btn" type="button" data-shot="hook" title="Hook (3)">HOOK</button>
+      <button class="shot-btn" type="button" data-shot="flick" title="Flick (F)">FLICK</button>
+      <button class="shot-btn" type="button" data-shot="ondrive" title="On Drive (Q)">ON</button>
+      <button class="shot-btn shot-btn-primary" type="button" data-shot="straight" title="Straight Drive (Space / ↑)">STRAIGHT</button>
+      <button class="shot-btn" type="button" data-shot="cover" title="Cover Drive (E)">COVER</button>
+      <button class="shot-btn" type="button" data-shot="cut" title="Cut Shot (D / →)">CUT</button>
+      <button class="shot-btn" type="button" data-shot="latecut" title="Late Cut (L)">LATE CUT</button>
+      <button class="shot-btn shot-btn-accent" type="button" data-shot="helicopter" title="Helicopter (H)">HELI</button>
+      <button class="shot-btn shot-btn-accent" type="button" data-shot="slog" title="Power Slog (W)">SLOG</button>
+      <button class="shot-btn" type="button" data-shot="scoop" title="Dilscoop (S / ↓)">SCOOP</button>
       <button class="shot-btn shot-btn-def" type="button" data-shot="defend" title="Defend (B)">DEFEND</button>
+    </div>
+
+    <!-- Bowling Delivery Bar (9 Authentic Deliveries) -->
+    <div id="deliveryControls" class="shot-controls hidden" role="group" aria-label="Bowling deliveries">
+      <button class="del-btn active" type="button" data-del="0">FAST</button>
+      <button class="del-btn" type="button" data-del="1">OUTSWING</button>
+      <button class="del-btn" type="button" data-del="2">INSWING</button>
+      <button class="del-btn" type="button" data-del="3">YORKER</button>
+      <button class="del-btn" type="button" data-del="4">BOUNCER</button>
+      <button class="del-btn" type="button" data-del="5">OFF-SPIN</button>
+      <button class="del-btn" type="button" data-del="6">LEG-SPIN</button>
+      <button class="del-btn" type="button" data-del="7">GOOGLY</button>
+      <button class="del-btn" type="button" data-del="8">CUTTER</button>
     </div>
 
     <!-- Start Overlay -->
@@ -101,15 +139,32 @@
       <div class="overlay-card start-card">
         <div class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
-            <rect x="20" y="6" width="8" height="22" rx="3" fill="#e6c48a" stroke="#5d3f1d" stroke-width="2" />
-            <rect x="22" y="28" width="4" height="14" rx="2" fill="#2c3e2e" />
+            <rect x="19" y="5" width="9" height="23" rx="3" fill="#e6c48a" stroke="#5d3f1d" stroke-width="2" />
+            <rect x="21.5" y="28" width="4" height="14" rx="2" fill="#2c3e2e" />
             <circle cx="34" cy="18" r="6" fill="#c92a2a" stroke="#7f1d1d" stroke-width="1.5" />
             <path d="M30 14 Q34 18 38 22" stroke="#f8fafc" stroke-width="1.2" stroke-dasharray="2 2" />
           </svg>
         </div>
         <h1>CREASE MASTER 3D</h1>
-        <p class="subtitle">Swipe in any direction to unleash drives, pulls, cuts, sweeps, helicopter shots, and scoops.</p>
+        <p class="subtitle">Bat with 14 authentic shots or bowl 9 deliveries against the AI in a full 3D floodlit stadium.</p>
 
+        <div class="section-label">CHOOSE ROLE</div>
+        <div class="role-selector" role="group" aria-label="Select role">
+          <button class="role-btn active" type="button" data-role="bat">
+            <strong>BAT</strong>
+            <span>14 shots</span>
+          </button>
+          <button class="role-btn" type="button" data-role="bowl">
+            <strong>BOWL</strong>
+            <span>9 balls</span>
+          </button>
+          <button class="role-btn" type="button" data-role="match">
+            <strong>MATCH</strong>
+            <span>Bat + Bowl</span>
+          </button>
+        </div>
+
+        <div class="section-label">FORMAT</div>
         <div class="mode-selector" role="group" aria-label="Select match format">
           <button class="mode-btn active" type="button" data-mode="blitz">
             <strong>2 Overs</strong>
@@ -125,22 +180,11 @@
           </button>
         </div>
 
-        <button id="playBtn" class="cta-btn" type="button">PLAY MATCH</button>
-
-        <div class="controls-hint">
-          <span><kbd>Swipe</kbd> 8-Way Shots</span>
-          <span><kbd>↑</kbd> Straight</span>
-          <span><kbd>↗</kbd> Cover</span>
-          <span><kbd>→</kbd> Cut</span>
-          <span><kbd>←</kbd> Pull</span>
-          <span><kbd>↙</kbd> Sweep</span>
-          <span><kbd>↘</kbd> Helicopter</span>
-          <span><kbd>↓</kbd> Scoop</span>
-        </div>
+        <button id="playBtn" class="cta-btn" type="button">PLAY</button>
       </div>
     </main>
 
-    <!-- Game Over Overlay -->
+    <!-- Innings Break / Summary Overlay -->
     <section id="gameOverOverlay" class="overlay hidden" aria-label="Match summary">
       <div class="overlay-card summary-card">
         <p id="summaryTag" class="summary-tag">INNINGS COMPLETE</p>
@@ -149,27 +193,28 @@
 
         <div class="stats-grid">
           <div class="stat-item">
-            <span class="stat-label">BEST</span>
+            <span id="stat1Label" class="stat-label">BEST</span>
             <span id="summaryBest" class="stat-val">42</span>
           </div>
           <div class="stat-item">
-            <span class="stat-label">FOURS</span>
+            <span id="stat2Label" class="stat-label">FOURS</span>
             <span id="summaryFours" class="stat-val">3</span>
           </div>
           <div class="stat-item">
-            <span class="stat-label">SIXES</span>
+            <span id="stat3Label" class="stat-label">SIXES</span>
             <span id="summarySixes" class="stat-val">4</span>
           </div>
         </div>
 
         <div class="summary-actions">
+          <button id="nextInningsBtn" class="cta-btn hidden" type="button">BOWL TO DEFEND</button>
           <button id="playAgainBtn" class="cta-btn" type="button">PLAY AGAIN</button>
-          <button id="menuBtn" class="secondary-btn" type="button">CHANGE MODE</button>
+          <button id="menuBtn" class="secondary-btn" type="button">MAIN MENU</button>
         </div>
       </div>
     </section>
   </div>
 
-  <script src="game.js?v=3"></script>
+  <script src="game.js?v=4"></script>
 </body>
 </html>
