@@ -16,14 +16,15 @@
   const ballTypeLabel = document.getElementById('ballTypeLabel');
   const ballSpeedLabel = document.getElementById('ballSpeedLabel');
 
+  const powerToggleWrap = document.getElementById('powerToggleWrap');
+  const loftToggleBtn = document.getElementById('loftToggleBtn');
+
   const callBanner = document.getElementById('callBanner');
   const callMain = document.getElementById('callMain');
   const callSub = document.getElementById('callSub');
 
   const shotControls = document.getElementById('shotControls');
-  const btnPull = document.getElementById('btnPull');
-  const btnDrive = document.getElementById('btnDrive');
-  const btnCover = document.getElementById('btnCover');
+  const shotButtons = Array.from(document.querySelectorAll('.shot-btn'));
 
   const startOverlay = document.getElementById('startOverlay');
   const modeButtons = Array.from(document.querySelectorAll('.mode-btn'));
@@ -51,15 +52,143 @@
     endless: { label: 'ENDLESS', maxBalls: Infinity, maxWickets: 3 },
   };
 
+  // World constants in meters (3D coordinate space: +X off-side/right, +Y up, +Z down pitch toward bowler)
+  const PITCH_LEN = 20.12;
+  const PITCH_HALF_W = 1.525;
+  const BOUNDARY_R = 54;
+  const INNER_CIRCLE_R = 25;
+
   const DELIVERIES = [
-    { name: 'FAST SEAM', speedMin: 132, speedMax: 146, swing: 0.04, turn: 0, bounceZ: 0.68, bounceH: 1.0, color: '#facc15' },
-    { name: 'OUTSWINGER', speedMin: 126, speedMax: 138, swing: 0.16, turn: 0.03, bounceZ: 0.72, bounceH: 0.9, color: '#fb923c' },
-    { name: 'INSWINGER', speedMin: 126, speedMax: 138, swing: -0.16, turn: -0.03, bounceZ: 0.72, bounceH: 0.9, color: '#38bdf8' },
-    { name: 'YORKER', speedMin: 138, speedMax: 149, swing: 0.02, turn: 0, bounceZ: 0.90, bounceH: 0.35, color: '#f87171' },
-    { name: 'BOUNCER', speedMin: 134, speedMax: 145, swing: 0.02, turn: 0, bounceZ: 0.44, bounceH: 1.38, color: '#ef4444' },
-    { name: 'OFF-SPIN', speedMin: 86, speedMax: 98, swing: 0.02, turn: -0.22, bounceZ: 0.66, bounceH: 1.05, color: '#a3e635' },
-    { name: 'LEG-SPIN', speedMin: 84, speedMax: 96, swing: -0.02, turn: 0.22, bounceZ: 0.65, bounceH: 1.12, color: '#2dd4bf' },
+    { name: 'FAST SEAM', length: 'good', speedMin: 132, speedMax: 147, swing: 0.35, turn: 0, bounceZ: 6.2, bounceMult: 0.56, color: '#facc15' },
+    { name: 'OUTSWINGER', length: 'full', speedMin: 126, speedMax: 139, swing: 1.55, turn: 0.22, bounceZ: 5.0, bounceMult: 0.52, color: '#fb923c' },
+    { name: 'INSWINGER', length: 'full', speedMin: 126, speedMax: 139, swing: -1.55, turn: -0.22, bounceZ: 5.2, bounceMult: 0.52, color: '#38bdf8' },
+    { name: 'YORKER', length: 'yorker', speedMin: 138, speedMax: 150, swing: 0.25, turn: 0, bounceZ: 1.6, bounceMult: 0.34, color: '#f87171' },
+    { name: 'BOUNCER', length: 'short', speedMin: 134, speedMax: 146, swing: 0.15, turn: 0, bounceZ: 10.6, bounceMult: 0.72, color: '#ef4444' },
+    { name: 'OFF-SPIN', length: 'good', speedMin: 86, speedMax: 98, swing: 0.1, turn: -2.1, bounceZ: 5.8, bounceMult: 0.58, color: '#a3e635' },
+    { name: 'LEG-SPIN', length: 'good', speedMin: 84, speedMax: 96, swing: -0.1, turn: 2.1, bounceZ: 6.1, bounceMult: 0.62, color: '#2dd4bf' },
   ];
+
+  // Full 9-shot cricket repertoire
+  // azDeg: horizontal direction (0 = straight down pitch +Z, +90 = off-side +X, -90 = leg-side -X, -155 = fine leg behind stumps)
+  const SHOTS = {
+    straight: {
+      name: 'STRAIGHT DRIVE',
+      short: 'STRAIGHT',
+      azDeg: 0,
+      azSpread: 14,
+      elev: 0.28,
+      loftElev: 0.72,
+      power: 1.0,
+      timingWin: 0.14,
+      idealLengths: ['full', 'good'],
+      shiftX: 0,
+      color: '#facc15',
+    },
+    cover: {
+      name: 'COVER DRIVE',
+      short: 'COVER',
+      azDeg: 46,
+      azSpread: 14,
+      elev: 0.24,
+      loftElev: 0.68,
+      power: 1.04,
+      timingWin: 0.14,
+      idealLengths: ['full', 'good'],
+      shiftX: 0.24,
+      color: '#60a5fa',
+    },
+    ondrive: {
+      name: 'ON DRIVE',
+      short: 'ON DRIVE',
+      azDeg: -38,
+      azSpread: 14,
+      elev: 0.25,
+      loftElev: 0.69,
+      power: 1.02,
+      timingWin: 0.14,
+      idealLengths: ['full', 'good'],
+      shiftX: -0.22,
+      color: '#4ade80',
+    },
+    pull: {
+      name: 'PULL SHOT',
+      short: 'PULL',
+      azDeg: -82,
+      azSpread: 18,
+      elev: 0.56,
+      loftElev: 0.84,
+      power: 1.12,
+      timingWin: 0.145,
+      idealLengths: ['short', 'good'],
+      shiftX: -0.28,
+      color: '#fb923c',
+    },
+    cut: {
+      name: 'CUT SHOT',
+      short: 'CUT',
+      azDeg: 86,
+      azSpread: 16,
+      elev: 0.30,
+      loftElev: 0.64,
+      power: 1.02,
+      timingWin: 0.135,
+      idealLengths: ['short', 'good'],
+      shiftX: 0.28,
+      color: '#38bdf8',
+    },
+    sweep: {
+      name: 'SWEEP SHOT',
+      short: 'SWEEP',
+      azDeg: -102,
+      azSpread: 16,
+      elev: 0.34,
+      loftElev: 0.72,
+      power: 0.96,
+      timingWin: 0.15,
+      idealLengths: ['full', 'yorker', 'good'],
+      shiftX: -0.26,
+      color: '#a3e635',
+    },
+    helicopter: {
+      name: 'HELICOPTER SHOT',
+      short: 'HELICOPTER',
+      azDeg: -42,
+      azSpread: 18,
+      elev: 0.82,
+      loftElev: 0.92,
+      power: 1.24,
+      timingWin: 0.125,
+      idealLengths: ['yorker', 'full'],
+      shiftX: -0.14,
+      color: '#f59e0b',
+    },
+    scoop: {
+      name: 'DILSCOOP',
+      short: 'SCOOP',
+      azDeg: -152,
+      azSpread: 20,
+      elev: 0.98,
+      loftElev: 1.04,
+      power: 0.92,
+      timingWin: 0.135,
+      idealLengths: ['full', 'yorker', 'good'],
+      shiftX: -0.12,
+      color: '#2dd4bf',
+    },
+    defend: {
+      name: 'DEFENSIVE BLOCK',
+      short: 'DEFEND',
+      azDeg: 10,
+      azSpread: 24,
+      elev: 0.08,
+      loftElev: 0.14,
+      power: 0.22,
+      timingWin: 0.21,
+      idealLengths: ['yorker', 'full', 'good', 'short'],
+      shiftX: 0.04,
+      color: '#cbd5e1',
+    },
+  };
 
   // ---------- Audio Synthesizer ----------
   let audioCtx = null;
@@ -85,9 +214,7 @@
     const gain = ac.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
-    if (freqEnd !== null) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
-    }
+    if (freqEnd !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
     gain.gain.setValueAtTime(volume, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     osc.connect(gain);
@@ -96,22 +223,20 @@
     osc.stop(now + duration);
   }
 
-  function playNoise(duration, volume = 0.18, filterFreq = 1200) {
+  function playNoise(duration, volume = 0.16, filterFreq = 1200) {
     const ac = ensureAudio();
     if (!ac) return;
     const now = ac.currentTime;
     const bufferSize = Math.floor(ac.sampleRate * duration);
     const buffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
     const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = Math.random() * 2 - 1;
-    }
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
     const source = ac.createBufferSource();
     source.buffer = buffer;
     const filter = ac.createBiquadFilter();
     filter.type = 'bandpass';
     filter.frequency.setValueAtTime(filterFreq, now);
-    filter.Q.setValueAtTime(1.2, now);
+    filter.Q.setValueAtTime(1.1, now);
     const gain = ac.createGain();
     gain.gain.setValueAtTime(volume, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
@@ -126,23 +251,27 @@
     playNoise(0.05, 0.06, 700);
   }
 
-  function sfxBatHit(quality) {
-    // Authentic woody knock + crack
+  function sfxBatHit(quality, isDefend = false) {
+    if (isDefend) {
+      playTone(190, 0.06, 'triangle', 0.12, 95);
+      playNoise(0.04, 0.06, 600);
+      return;
+    }
     if (quality === 'perfect') {
-      playTone(420, 0.09, 'triangle', 0.24, 140);
-      playTone(920, 0.05, 'square', 0.12, 260);
-      playNoise(0.08, 0.22, 1800);
+      playTone(460, 0.09, 'triangle', 0.24, 150);
+      playTone(980, 0.05, 'square', 0.11, 280);
+      playNoise(0.09, 0.24, 1900);
     } else if (quality === 'good') {
-      playTone(320, 0.08, 'triangle', 0.18, 110);
+      playTone(340, 0.08, 'triangle', 0.18, 120);
       playNoise(0.07, 0.15, 1300);
     } else {
-      playTone(210, 0.06, 'sine', 0.1, 80);
-      playNoise(0.05, 0.09, 900);
+      playTone(215, 0.06, 'sine', 0.1, 85);
+      playNoise(0.05, 0.08, 900);
     }
   }
 
   function sfxSwing() {
-    playNoise(0.09, 0.07, 500);
+    playNoise(0.09, 0.07, 520);
   }
 
   function sfxWicket() {
@@ -153,8 +282,7 @@
   }
 
   function sfxCrowd(big) {
-    const dur = big ? 0.85 : 0.45;
-    playNoise(dur, big ? 0.16 : 0.09, big ? 950 : 780);
+    playNoise(big ? 0.95 : 0.45, big ? 0.17 : 0.09, big ? 980 : 760);
     if (big) {
       setTimeout(() => playTone(523, 0.16, 'triangle', 0.08), 80);
       setTimeout(() => playTone(659, 0.18, 'triangle', 0.08), 180);
@@ -162,7 +290,7 @@
     }
   }
 
-  // ---------- High Score Storage ----------
+  // ---------- Storage ----------
   function getBest(modeKey) {
     try {
       return Number(localStorage.getItem(`crease_master_best_${modeKey}`) || 0);
@@ -175,7 +303,7 @@
     try {
       localStorage.setItem(`crease_master_best_${modeKey}`, String(value));
     } catch {
-      // Ignore storage errors
+      // ignore
     }
   }
 
@@ -193,45 +321,41 @@
   let fours = 0;
   let sixes = 0;
   let overHistory = [];
-  let recentCalls = [];
+  let wagonWheel = []; // { x, z, color, runs }
 
-  // Phase of a single delivery
-  // runup -> bowling -> flight -> result -> next
-  let phase = 'runup';
+  let phase = 'runup'; // runup | bowling | flight | result
   let phaseTimer = 0;
   let currentDelivery = DELIVERIES[0];
   let currentSpeedKmh = 136;
 
-  // Ball in pitch normalized coordinates:
-  // x: lateral (-1 left/on-side, +1 right/off-side)
-  // z: 0 at bowler release, 1 at batting stumps
-  // y: height above pitch (0 = ground, 1 = waist/chest)
+  // 3D Camera state (smoothly lerped each frame)
+  const cam = {
+    x: 0,
+    y: 3.1,
+    z: -6.2,
+    tx: 0,
+    ty: 1.0,
+    tz: 12.0,
+    fov: 540,
+  };
+
+  // Ball in 3D world meters
   const ball = {
     x: 0,
-    y: 0.7,
-    z: 0,
+    y: 2.0,
+    z: PITCH_LEN,
     vx: 0,
     vy: 0,
     vz: 0,
     bounced: false,
     bounceX: 0,
-    bounceZ: 0.7,
-    targetX: 0,
+    bounceZ: 6.0,
     seamAngle: 0,
-    trail: [],
-    // Hit flight in world screen-relative oval coordinates (meters-ish)
-    hitActive: false,
-    hitX: 0,
-    hitY: 0,
-    hitZ: 0,
-    hitVX: 0,
-    hitVY: 0,
-    hitVZ: 0,
-    hitOutcome: 0,
+    trail: [], // world {x,y,z}
     hitIsSix: false,
     hitIsFour: false,
     hitCaught: false,
-    hitBounced: false,
+    hitOutcome: 0,
     hitTimer: 0,
   };
 
@@ -239,45 +363,59 @@
   const batter = {
     swinging: false,
     swingTime: 0,
-    swingDuration: 0.28,
-    swingDir: 'center', // left | center | right
+    swingDuration: 0.32,
+    shotKey: 'straight',
     loft: false,
     hasHitThisBall: false,
     shiftX: 0,
+    targetShiftX: 0,
   };
 
-  // Stumps destruction state
+  // Broken stumps in 3D world coords
   const stumps = {
     broken: false,
     pieces: [],
   };
 
-  // Bowler animation
   const bowler = {
     runProgress: 0,
+    z: PITCH_LEN + 4.5,
     armAngle: 0,
   };
 
+  // 3D Fielders positioned around the oval
+  const fielders = [
+    { x: -34, z: 24, homeX: -34, homeZ: 24 },
+    { x: -19, z: 18, homeX: -19, homeZ: 18 },
+    { x: -24, z: 42, homeX: -24, homeZ: 42 },
+    { x: 24, z: 42, homeX: 24, homeZ: 42 },
+    { x: 21, z: 20, homeX: 21, homeZ: 20 },
+    { x: 35, z: 14, homeX: 35, homeZ: 14 },
+    { x: 31, z: -16, homeX: 31, homeZ: -16 },
+    { x: -26, z: -18, homeX: -26, homeZ: -18 },
+  ];
+
   // Effects
-  let particles = [];
+  let particles = []; // 3D world particles
   let shakeTime = 0;
   let shakeMag = 0;
   let callHideTimer = 0;
   let flashAlpha = 0;
   let flashColor = '#f0b429';
   let loftHeld = false;
+  let loftToggleActive = false;
+  let lastShotName = '';
 
-  // Fielders positioned around the oval (angle in radians, dist in 0..1 of boundary radius)
-  const fielders = [
-    { angle: -2.4, dist: 0.56, label: 'Deep Square' },
-    { angle: -1.75, dist: 0.45, label: 'Mid Wicket' },
-    { angle: -1.25, dist: 0.68, label: 'Long On' },
-    { angle: -0.68, dist: 0.72, label: 'Long Off' },
-    { angle: -0.18, dist: 0.48, label: 'Extra Cover' },
-    { angle: 0.42, dist: 0.52, label: 'Point' },
-    { angle: 1.05, dist: 0.66, label: 'Third Man' },
-    { angle: -2.95, dist: 0.64, label: 'Fine Leg' },
-  ];
+  // Active Swipe Tracking
+  const swipe = {
+    active: false,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    currX: 0,
+    currY: 0,
+    previewShot: null,
+  };
 
   // ---------- Resize ----------
   function resize() {
@@ -289,34 +427,95 @@
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cam.fov = Math.min(width, height) * 0.88;
   }
   window.addEventListener('resize', resize);
   resize();
 
-  // ---------- Projection Helpers (Bowler-to-Batter Broadcast Perspective) ----------
-  function getPitchMetrics() {
-    const cx = width * 0.5;
-    const horizonY = Math.max(height * 0.19, 108);
-    const bottomY = height * 0.87;
-    const topHalfW = Math.min(width * 0.085, 62);
-    const botHalfW = Math.min(width * 0.28, 220);
-    return { cx, horizonY, bottomY, topHalfW, botHalfW };
+  // ---------- True 3D Camera Projection ----------
+  function getCameraBasis() {
+    let fx = cam.tx - cam.x;
+    let fy = cam.ty - cam.y;
+    let fz = cam.tz - cam.z;
+    const fl = Math.hypot(fx, fy, fz) || 1;
+    fx /= fl; fy /= fl; fz /= fl;
+
+    // Right = forward x worldUp(0,1,0)
+    let rx = -fz;
+    let ry = 0;
+    let rz = fx;
+    const rl = Math.hypot(rx, rz) || 1;
+    rx /= rl; rz /= rl;
+
+    // Up = right x forward
+    const ux = ry * fz - rz * fy;
+    const uy = rz * fx - rx * fz;
+    const uz = rx * fy - ry * fx;
+
+    return { fx, fy, fz, rx, ry, rz, ux, uy, uz };
   }
 
-  // Maps pitch (x in [-1.5..1.5], y height, z in [0..1.15]) to screen (sx, sy, scale)
-  function projectPitch(x, y, z) {
-    const { cx, horizonY, bottomY, topHalfW, botHalfW } = getPitchMetrics();
-    // Slight perspective ease so approaching ball accelerates naturally on screen
-    const p = Math.pow(Math.max(0, z), 1.48);
-    const syGround = horizonY + (bottomY - horizonY) * p;
-    const halfW = topHalfW + (botHalfW - topHalfW) * p;
-    const scale = 0.42 + p * 0.92;
-    const sx = cx + x * halfW * 0.58;
-    const heightPx = y * scale * Math.min(height * 0.145, 96);
-    return { x: sx, y: syGround - heightPx, groundY: syGround, scale };
+  let basis = getCameraBasis();
+
+  function project3D(wx, wy, wz) {
+    const dx = wx - cam.x;
+    const dy = wy - cam.y;
+    const dz = wz - cam.z;
+
+    const cz = dx * basis.fx + dy * basis.fy + dz * basis.fz;
+    if (cz <= 0.15) return null;
+
+    const cx = dx * basis.rx + dy * basis.ry + dz * basis.rz;
+    const cy = dx * basis.ux + dy * basis.uy + dz * basis.uz;
+
+    const scale = cam.fov / cz;
+    return {
+      x: width * 0.5 + cx * scale,
+      y: height * 0.5 - cy * scale,
+      scale,
+      depth: cz,
+    };
   }
 
-  // ---------- HUD Updates ----------
+  function drawPoly3D(pts, fillStyle, strokeStyle = null, lineWidth = 1) {
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i < pts.length; i++) {
+      const p = project3D(pts[i][0], pts[i][1], pts[i][2]);
+      if (!p) return false;
+      if (!started) {
+        ctx.moveTo(p.x, p.y);
+        started = true;
+      } else {
+        ctx.lineTo(p.x, p.y);
+      }
+    }
+    ctx.closePath();
+    if (fillStyle) {
+      ctx.fillStyle = fillStyle;
+      ctx.fill();
+    }
+    if (strokeStyle) {
+      ctx.strokeStyle = strokeStyle;
+      ctx.lineWidth = lineWidth;
+      ctx.stroke();
+    }
+    return true;
+  }
+
+  function drawLine3D(a, b, strokeStyle, lineWidth = 2) {
+    const p1 = project3D(a[0], a[1], a[2]);
+    const p2 = project3D(b[0], b[1], b[2]);
+    if (!p1 || !p2) return;
+    ctx.strokeStyle = strokeStyle;
+    ctx.lineWidth = lineWidth;
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.stroke();
+  }
+
+  // ---------- HUD ----------
   function updateHUD() {
     const mode = MODES[selectedMode];
     scoreValue.textContent = `${score}/${wickets}`;
@@ -326,10 +525,8 @@
     bestValue.textContent = String(Math.max(getBest(selectedMode), score));
     modeValue.textContent = mode.label;
 
-    // Render current over tracker (last 6 balls)
     deliveryTracker.innerHTML = '';
-    const chips = overHistory.slice(-6);
-    chips.forEach((item) => {
+    overHistory.slice(-6).forEach((item) => {
       const el = document.createElement('span');
       el.className = 'ball-chip';
       if (item === 'W') {
@@ -356,28 +553,28 @@
     callSub.textContent = sub;
     callBanner.className = `call-banner ${variant}`.trim();
     callBanner.classList.remove('hidden');
-    // Restart animation cleanly
     callBanner.style.animation = 'none';
     void callBanner.offsetWidth;
     callBanner.style.animation = '';
-    callHideTimer = 1.45;
+    callHideTimer = 1.65;
   }
 
-  // ---------- Particles & Juice ----------
-  function spawnParticles(x, y, count, color, speedMin = 60, speedMax = 240, sizeMin = 2, sizeMax = 5, gravity = 320) {
+  // ---------- 3D Particles ----------
+  function spawnParticles3D(wx, wy, wz, count, color, speed = 5.5) {
     for (let i = 0; i < count; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const spd = speedMin + Math.random() * (speedMax - speedMin);
+      const a = Math.random() * Math.PI * 2;
+      const spd = speed * (0.4 + Math.random() * 0.9);
       particles.push({
-        x,
-        y,
-        vx: Math.cos(angle) * spd,
-        vy: Math.sin(angle) * spd - 60,
-        size: sizeMin + Math.random() * (sizeMax - sizeMin),
+        x: wx,
+        y: wy,
+        z: wz,
+        vx: Math.cos(a) * spd,
+        vy: 1.5 + Math.random() * speed * 0.95,
+        vz: Math.sin(a) * spd,
+        size: 0.06 + Math.random() * 0.09,
         color,
-        life: 0.45 + Math.random() * 0.45,
-        maxLife: 0.9,
-        gravity,
+        life: 0.45 + Math.random() * 0.55,
+        maxLife: 1.0,
       });
     }
   }
@@ -390,15 +587,14 @@
   function breakStumps() {
     if (stumps.broken) return;
     stumps.broken = true;
-    const base = projectPitch(0, 0, 1.02);
     stumps.pieces = [
-      { x: base.x - 16, y: base.y - 38, vx: -120, vy: -240, rot: 0, vr: -9, w: 6, h: 66, color: '#e5c17d' },
-      { x: base.x, y: base.y - 38, vx: 30, vy: -290, rot: 0, vr: 11, w: 6, h: 66, color: '#e5c17d' },
-      { x: base.x + 16, y: base.y - 38, vx: 150, vy: -230, rot: 0, vr: 8, w: 6, h: 66, color: '#e5c17d' },
-      { x: base.x - 8, y: base.y - 72, vx: -180, vy: -330, rot: 0.2, vr: -16, w: 18, h: 5, color: '#facc15' },
-      { x: base.x + 8, y: base.y - 72, vx: 175, vy: -310, rot: -0.2, vr: 15, w: 18, h: 5, color: '#facc15' },
+      { x: -0.14, y: 0.36, z: -0.35, vx: -1.8, vy: 3.6, vz: -2.2, rot: 0, vr: -9, w: 0.04, h: 0.72, color: '#e5c17d' },
+      { x: 0.0, y: 0.36, z: -0.35, vx: 0.4, vy: 4.5, vz: -2.8, rot: 0, vr: 11, w: 0.04, h: 0.72, color: '#e5c17d' },
+      { x: 0.14, y: 0.36, z: -0.35, vx: 2.1, vy: 3.4, vz: -2.0, rot: 0, vr: 8, w: 0.04, h: 0.72, color: '#e5c17d' },
+      { x: -0.07, y: 0.74, z: -0.35, vx: -2.8, vy: 5.1, vz: -2.5, rot: 0.2, vr: -15, w: 0.13, h: 0.035, color: '#facc15' },
+      { x: 0.07, y: 0.74, z: -0.35, vx: 2.7, vy: 4.8, vz: -2.5, rot: -0.2, vr: 14, w: 0.13, h: 0.035, color: '#facc15' },
     ];
-    spawnParticles(base.x, base.y - 42, 18, '#f0d9a8', 80, 260, 2, 5, 420);
+    spawnParticles3D(0, 0.55, -0.35, 18, '#f0d9a8', 4.5);
   }
 
   // ---------- Delivery Setup ----------
@@ -414,228 +610,232 @@
     batter.swinging = false;
     batter.swingTime = 0;
     batter.hasHitThisBall = false;
+    batter.targetShiftX = 0;
 
     currentDelivery = DELIVERIES[Math.floor(Math.random() * DELIVERIES.length)];
     currentSpeedKmh = Math.round(
-      currentDelivery.speedMin +
-        Math.random() * (currentDelivery.speedMax - currentDelivery.speedMin)
+      currentDelivery.speedMin + Math.random() * (currentDelivery.speedMax - currentDelivery.speedMin)
     );
 
     ballTypeLabel.textContent = currentDelivery.name;
     ballSpeedLabel.textContent = `${currentSpeedKmh} km/h`;
     ballInfo.classList.remove('hidden');
 
-    // Line targeting stumps or slightly outside off/leg
-    const targetX = (Math.random() - 0.5) * 0.72;
-    const bounceZ = currentDelivery.bounceZ + (Math.random() - 0.5) * 0.08;
-    const bounceX = targetX - currentDelivery.turn * 0.48;
+    // Reset fielders smoothly to home positions
+    fielders.forEach((f) => {
+      f.x = f.homeX;
+      f.z = f.homeZ;
+    });
 
-    ball.x = -0.14 + (Math.random() * 0.08); // Right-arm over-the-wicket release
-    ball.y = 1.15;
-    ball.z = 0;
+    const targetX = (Math.random() - 0.5) * 0.92;
+    const bounceZ = currentDelivery.bounceZ + (Math.random() - 0.5) * 0.9;
+    const bounceX = targetX - currentDelivery.turn * 0.22;
+
+    ball.x = -0.32 + Math.random() * 0.14;
+    ball.y = 2.08;
+    ball.z = PITCH_LEN - 0.6;
     ball.bounced = false;
     ball.bounceX = bounceX;
-    ball.bounceZ = Math.min(0.92, Math.max(0.4, bounceZ));
-    ball.targetX = targetX;
+    ball.bounceZ = Math.min(12.2, Math.max(1.1, bounceZ));
     ball.trail = [];
-    ball.hitActive = false;
-    ball.hitBounced = false;
+    ball.hitIsSix = false;
+    ball.hitIsFour = false;
+    ball.hitCaught = false;
     ball.hitTimer = 0;
 
-    // Speed mapped to pitch z-units per second
-    const travelSpeed = 0.74 + ((currentSpeedKmh - 84) / 66) * 0.58;
-    ball.vz = travelSpeed;
-    // Calculate initial vx & vy to hit (bounceX, 0, bounceZ) cleanly
-    const tToBounce = ball.bounceZ / ball.vz;
+    // Real-feeling approach speed (slightly forgiving for fun arcade timing)
+    const speedMps = 17.5 + ((currentSpeedKmh - 84) / 66) * 11.5;
+    ball.vz = -speedMps;
+    const tToBounce = (ball.bounceZ - ball.z) / ball.vz;
+    const g = 9.8;
     ball.vx = (ball.bounceX - ball.x) / tToBounce;
-    ball.vy = (0 - ball.y + 0.5 * 2.55 * tToBounce * tToBounce) / tToBounce;
+    ball.vy = (0 - ball.y + 0.5 * g * tToBounce * tToBounce) / tToBounce;
 
     bowler.runProgress = 0;
+    bowler.z = PITCH_LEN + 5.2;
     phase = 'runup';
-    phaseTimer = 0.78;
+    phaseTimer = 0.72;
   }
 
   // ---------- Shot Execution ----------
-  function triggerSwing(dir = 'center', loft = false) {
+  function triggerShot(shotKey = 'straight', forceLoft = false) {
     if (screen !== 'playing') return;
     if (batter.swinging) return;
+    const shot = SHOTS[shotKey] || SHOTS.straight;
 
     batter.swinging = true;
     batter.swingTime = 0;
-    batter.swingDir = dir;
-    batter.loft = loft || loftHeld;
-    batter.shiftX = dir === 'left' ? -0.18 : dir === 'right' ? 0.18 : 0;
+    batter.shotKey = shotKey;
+    batter.loft = forceLoft || loftHeld || loftToggleActive;
+    batter.targetShiftX = shot.shiftX;
+    lastShotName = shot.short;
     sfxSwing();
 
-    // Flash corresponding button briefly
-    const btnMap = { left: btnPull, center: btnDrive, right: btnCover };
-    const btn = btnMap[dir];
+    const btn = shotButtons.find((b) => b.dataset.shot === shotKey);
     if (btn) {
       btn.classList.add('pressed');
-      setTimeout(() => btn.classList.remove('pressed'), 140);
+      setTimeout(() => btn.classList.remove('pressed'), 160);
     }
 
-    // Check immediate contact if ball is already in the hitting zone
     if (phase === 'bowling' && !batter.hasHitThisBall) {
       evaluateContact();
     }
   }
 
   function evaluateContact() {
-    // Ideal hitting z is ~0.94 (right in front of the crease)
-    const idealZ = 0.94;
-    const dz = ball.z - idealZ;
-    const absDz = Math.abs(dz);
-
-    if (absDz > 0.24) return; // Swung way too early or too late
+    const shot = SHOTS[batter.shotKey] || SHOTS.straight;
+    // Ideal hitting zone is z ≈ 0.85m in front of stumps
+    const idealZ = 0.85;
+    const distZ = ball.z - idealZ;
+    // Time-equivalent error using ball speed
+    const timeErr = Math.abs(distZ / (Math.abs(ball.vz) || 20));
+    if (timeErr > 0.28) return;
 
     batter.hasHitThisBall = true;
-    const contactPt = projectPitch(ball.x, ball.y, ball.z);
 
-    // Direction bonus: matching shot side to ball line gives cleaner sweet spot
-    const ballSide = ball.x < -0.14 ? 'left' : ball.x > 0.14 ? 'right' : 'center';
-    const sideMatch = ballSide === batter.swingDir || ballSide === 'center' || batter.swingDir === 'center';
+    const lengthBonus = shot.idealLengths.includes(currentDelivery.length) ? 1.0 : 0.76;
+    const isDefend = batter.shotKey === 'defend';
 
     let timingQuality = 'edge';
-    let label = 'EDGED';
-    if (absDz <= 0.068 && sideMatch) {
+    let timingText = distZ > 0 ? 'EARLY' : 'LATE';
+    if (timeErr <= shot.timingWin * 0.56) {
       timingQuality = 'perfect';
-      label = 'PERFECT TIMING';
-    } else if (absDz <= 0.13) {
+      timingText = 'PERFECT';
+    } else if (timeErr <= shot.timingWin * 1.15) {
       timingQuality = 'good';
-      label = dz < 0 ? 'SLIGHTLY EARLY' : 'GOOD TIMING';
-    } else {
-      timingQuality = 'edge';
-      label = dz < 0 ? 'EARLY EDGE' : 'LATE EDGE';
+      timingText = 'GOOD';
     }
 
-    // Determine shot outcome & oval trajectory
-    let angle = -Math.PI / 2; // straight down the ground (upward on screen)
-    if (batter.swingDir === 'left') angle = -Math.PI * 0.72 + (Math.random() - 0.5) * 0.34;
-    else if (batter.swingDir === 'right') angle = -Math.PI * 0.28 + (Math.random() - 0.5) * 0.34;
-    else angle = -Math.PI * 0.5 + (Math.random() - 0.5) * 0.28;
+    const azDeg = shot.azDeg + (Math.random() - 0.5) * shot.azSpread;
+    const azRad = (azDeg * Math.PI) / 180;
+    const useLoft = batter.loft && !isDefend;
+    const elev = useLoft ? shot.loftElev : shot.elev;
 
-    let power = 0.45;
-    let outcome = 1;
+    let speedOut = 0;
+    let outcome = 0;
     let isSix = false;
     let isFour = false;
     let caught = false;
 
-    if (timingQuality === 'perfect') {
-      if (batter.loft || Math.random() < 0.52) {
+    if (isDefend) {
+      speedOut = 7.5 + Math.random() * 4;
+      outcome = timingQuality === 'perfect' && Math.random() < 0.22 ? 1 : 0;
+      sfxBatHit('good', true);
+      spawnParticles3D(ball.x, ball.y, ball.z, 6, '#e2e8f0', 2.2);
+    } else if (timingQuality === 'perfect') {
+      if (lengthBonus >= 1.0 && (useLoft || elev >= 0.52 || Math.random() < 0.42)) {
         outcome = 6;
         isSix = true;
-        power = 1.18 + Math.random() * 0.16;
+        speedOut = 32.5 * shot.power;
       } else {
         outcome = 4;
         isFour = true;
-        power = 1.04 + Math.random() * 0.12;
+        speedOut = 28.5 * shot.power;
       }
       sfxBatHit('perfect');
-      triggerShake(isSix ? 10 : 6, 0.24);
-      flashAlpha = isSix ? 0.24 : 0.14;
+      triggerShake(isSix ? 10 : 6, 0.25);
+      flashAlpha = isSix ? 0.22 : 0.13;
       flashColor = isSix ? '#f0b429' : '#60a5fa';
-      spawnParticles(contactPt.x, contactPt.y, isSix ? 28 : 16, '#facc15', 110, 320, 2.5, 5.5, 220);
+      spawnParticles3D(ball.x, ball.y, ball.z, isSix ? 30 : 18, '#facc15', 7.5);
     } else if (timingQuality === 'good') {
       const r = Math.random();
-      if (batter.loft && r < 0.26) {
-        // Lofted mis-hit can be caught near boundary
-        outcome = 0;
+      if (useLoft && r < 0.22 && lengthBonus < 1.0) {
         caught = true;
-        power = 0.78;
-      } else if (r < 0.42) {
+        speedOut = 18.5;
+      } else if (r < 0.38 * lengthBonus) {
         outcome = 4;
         isFour = true;
-        power = 1.02;
-      } else if (r < 0.76) {
+        speedOut = 26.5;
+      } else if (r < 0.74) {
         outcome = 2;
-        power = 0.74;
+        speedOut = 19.5;
       } else {
         outcome = 1;
-        power = 0.52;
+        speedOut = 13.5;
       }
       sfxBatHit('good');
       triggerShake(4, 0.16);
-      spawnParticles(contactPt.x, contactPt.y, 10, '#fff7cc', 70, 190, 2, 4, 240);
+      spawnParticles3D(ball.x, ball.y, ball.z, 12, '#fef08a', 4.5);
     } else {
       const r = Math.random();
-      if (r < 0.28) {
-        outcome = 0;
+      if (r < 0.24) {
         caught = true;
-        power = 0.48;
-      } else if (r < 0.58) {
+        speedOut = 14.5;
+      } else if (r < 0.56) {
         outcome = 1;
-        power = 0.46;
+        speedOut = 12.0;
       } else {
         outcome = 0;
-        power = 0.3;
+        speedOut = 8.0;
       }
       sfxBatHit('edge');
-      spawnParticles(contactPt.x, contactPt.y, 6, '#f5f5f0', 40, 130, 1.5, 3, 280);
+      spawnParticles3D(ball.x, ball.y, ball.z, 6, '#f8fafc', 3.0);
     }
 
-    // Launch ball into outfield tracking view
-    ball.hitActive = true;
-    ball.hitX = 0;
-    ball.hitY = 0;
-    ball.hitZ = 0.08;
-    const speedOut = power * 0.96;
-    ball.hitVX = Math.cos(angle) * speedOut;
-    ball.hitVY = Math.sin(angle) * speedOut;
-    ball.hitVZ = isSix ? 0.92 : caught ? 0.68 : isFour ? 0.32 : 0.24;
+    // Launch ball in true 3D space!
+    const horiz = Math.cos(elev) * speedOut;
+    ball.vx = Math.sin(azRad) * horiz;
+    ball.vz = Math.cos(azRad) * horiz;
+    ball.vy = Math.sin(elev) * speedOut + (isSix ? 5.2 : caught ? 4.8 : 0.8);
+    ball.bounced = false;
+    ball.trail = [];
     ball.hitOutcome = outcome;
     ball.hitIsSix = isSix;
     ball.hitIsFour = isFour;
     ball.hitCaught = caught;
-    ball.hitBounced = false;
     ball.hitTimer = 0;
-    ball.trail = [];
+
+    // Record shot for wagon wheel
+    const wwLen = isSix ? 1.0 : isFour ? 0.94 : outcome === 2 ? 0.65 : outcome === 1 ? 0.42 : 0.22;
+    wagonWheel.push({
+      x: Math.sin(azRad) * wwLen,
+      z: Math.cos(azRad) * wwLen,
+      color: caught ? '#ef4444' : isSix ? '#f0b429' : isFour ? '#60a5fa' : outcome > 0 ? '#4ade80' : '#94a3b8',
+    });
+    if (wagonWheel.length > 24) wagonWheel.shift();
 
     phase = 'flight';
-    phaseTimer = 0;
     ballInfo.classList.add('hidden');
 
+    const subText = `${shot.name} · ${timingText}`;
     if (caught) {
       wickets += 1;
       ballsFaced += 1;
       overHistory.push('W');
       sfxCrowd(false);
-      showCall('CAUGHT!', label, 'wicket');
+      showCall('CAUGHT!', subText, 'wicket');
     } else if (isSix) {
       score += 6;
       sixes += 1;
       ballsFaced += 1;
       overHistory.push(6);
       sfxCrowd(true);
-      showCall('SIX!', label, 'six');
+      showCall('SIX!', subText, 'six');
     } else if (isFour) {
       score += 4;
       fours += 1;
       ballsFaced += 1;
       overHistory.push(4);
       sfxCrowd(true);
-      showCall('FOUR!', label, 'four');
+      showCall('FOUR!', subText, 'four');
     } else if (outcome > 0) {
       score += outcome;
       ballsFaced += 1;
       overHistory.push(outcome);
-      showCall(outcome === 1 ? '1 RUN' : `${outcome} RUNS`, label);
+      showCall(outcome === 1 ? '1 RUN' : `${outcome} RUNS`, subText);
     } else {
       ballsFaced += 1;
       overHistory.push(0);
-      showCall('DOT BALL', label);
+      showCall(isDefend ? 'SOLID BLOCK' : 'DOT BALL', subText);
     }
 
-    if (score > getBest(selectedMode)) {
-      setBest(selectedMode, score);
-    }
+    if (score > getBest(selectedMode)) setBest(selectedMode, score);
     updateHUD();
   }
 
   function handleMissedBall() {
     ballsFaced += 1;
-    // Check if the ball line hits the stumps ([-0.24..0.24] and reasonable height)
-    const hitStumps = Math.abs(ball.x) <= 0.28 && ball.y <= 0.95;
+    const hitStumps = Math.abs(ball.x) <= 0.28 && ball.y <= 0.92;
     if (hitStumps) {
       wickets += 1;
       overHistory.push('W');
@@ -649,7 +849,6 @@
       overHistory.push(0);
       showCall('DOT BALL', 'MISSED');
     }
-
     ballInfo.classList.add('hidden');
     updateHUD();
     phase = 'result';
@@ -666,14 +865,15 @@
     fours = 0;
     sixes = 0;
     overHistory = [];
+    wagonWheel = [];
     particles = [];
-    recentCalls = [];
     callHideTimer = 0;
     callBanner.classList.add('hidden');
     startOverlay.classList.add('hidden');
     gameOverOverlay.classList.add('hidden');
     hud.classList.remove('hidden');
     shotControls.classList.remove('hidden');
+    powerToggleWrap.classList.remove('hidden');
     updateHUD();
     prepareNextDelivery();
   }
@@ -682,7 +882,6 @@
     screen = 'gameover';
     const best = Math.max(getBest(selectedMode), score);
     setBest(selectedMode, best);
-
     const sr = ballsFaced > 0 ? ((score / ballsFaced) * 100).toFixed(1) : '0.0';
     const completedOvers = Math.floor(ballsFaced / 6);
     const remBalls = ballsFaced % 6;
@@ -696,8 +895,23 @@
 
     ballInfo.classList.add('hidden');
     shotControls.classList.add('hidden');
+    powerToggleWrap.classList.add('hidden');
     callBanner.classList.add('hidden');
     gameOverOverlay.classList.remove('hidden');
+  }
+
+  // ---------- 8-Way Swipe Direction Resolver ----------
+  function resolveSwipeShot(dx, dy) {
+    // Angle in degrees where 0 = right, -90 = up, +90 = down, +-180 = left
+    const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+    if (deg >= -112.5 && deg < -67.5) return 'straight';
+    if (deg >= -67.5 && deg < -22.5) return 'cover';
+    if (deg >= -22.5 && deg < 22.5) return 'cut';
+    if (deg >= 22.5 && deg < 67.5) return 'helicopter';
+    if (deg >= 67.5 && deg < 112.5) return 'scoop';
+    if (deg >= 112.5 && deg < 157.5) return 'sweep';
+    if (deg >= -157.5 && deg < -112.5) return 'ondrive';
+    return 'pull';
   }
 
   // ---------- Input Handlers ----------
@@ -725,6 +939,7 @@
     hud.classList.add('hidden');
     ballInfo.classList.add('hidden');
     shotControls.classList.add('hidden');
+    powerToggleWrap.classList.add('hidden');
     startOverlay.classList.remove('hidden');
   });
 
@@ -738,38 +953,93 @@
     soundOffIcon.classList.toggle('hidden', !muted);
   });
 
-  btnPull.addEventListener('pointerdown', (e) => {
-    e.stopPropagation();
-    ensureAudio();
-    triggerSwing('left', false);
-  });
-  btnDrive.addEventListener('pointerdown', (e) => {
-    e.stopPropagation();
-    ensureAudio();
-    triggerSwing('center', false);
-  });
-  btnCover.addEventListener('pointerdown', (e) => {
-    e.stopPropagation();
-    ensureAudio();
-    triggerSwing('right', false);
+  loftToggleBtn.addEventListener('click', () => {
+    loftToggleActive = !loftToggleActive;
+    loftToggleBtn.classList.toggle('active', loftToggleActive);
+    loftToggleBtn.setAttribute('aria-pressed', String(loftToggleActive));
   });
 
+  shotButtons.forEach((btn) => {
+    btn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      ensureAudio();
+      triggerShot(btn.dataset.shot, false);
+    });
+  });
+
+  // Reliable Swipe & Tap Controls on Canvas
   canvas.addEventListener('pointerdown', (e) => {
     if (screen !== 'playing') return;
     ensureAudio();
-    const rect = canvas.getBoundingClientRect();
-    const relX = (e.clientX - rect.left) / rect.width;
-    if (relX < 0.34) triggerSwing('left', false);
-    else if (relX > 0.66) triggerSwing('right', false);
-    else triggerSwing('center', false);
+    swipe.active = true;
+    swipe.pointerId = e.pointerId;
+    swipe.startX = e.clientX;
+    swipe.startY = e.clientY;
+    swipe.currX = e.clientX;
+    swipe.currY = e.clientY;
+    swipe.previewShot = null;
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore if unsupported
+    }
   });
 
+  canvas.addEventListener('pointermove', (e) => {
+    if (!swipe.active || e.pointerId !== swipe.pointerId) return;
+    swipe.currX = e.clientX;
+    swipe.currY = e.clientY;
+    const dx = swipe.currX - swipe.startX;
+    const dy = swipe.currY - swipe.startY;
+    const dist = Math.hypot(dx, dy);
+    if (dist >= 18) {
+      swipe.previewShot = resolveSwipeShot(dx, dy);
+    } else {
+      swipe.previewShot = null;
+    }
+  });
+
+  function endSwipe(e) {
+    if (!swipe.active || (e.pointerId !== undefined && e.pointerId !== swipe.pointerId)) return;
+    const dx = swipe.currX - swipe.startX;
+    const dy = swipe.currY - swipe.startY;
+    const dist = Math.hypot(dx, dy);
+
+    try {
+      canvas.releasePointerCapture(swipe.pointerId);
+    } catch {
+      // ignore
+    }
+
+    swipe.active = false;
+    swipe.pointerId = null;
+    swipe.previewShot = null;
+
+    if (screen !== 'playing') return;
+    if (dist >= 18) {
+      const shotKey = resolveSwipeShot(dx, dy);
+      // Fast/long swipe automatically gives a bit more loft flair!
+      triggerShot(shotKey, dist > 110);
+    } else {
+      // Quick tap fallback
+      const relX = e.clientX / width;
+      if (relX < 0.32) triggerShot('pull', false);
+      else if (relX > 0.68) triggerShot('cover', false);
+      else triggerShot('straight', false);
+    }
+  }
+
+  canvas.addEventListener('pointerup', endSwipe);
+  canvas.addEventListener('pointercancel', endSwipe);
+
+  // Full Keyboard Controls
   window.addEventListener('keydown', (e) => {
-    if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp'].includes(e.code)) {
+    if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) {
       e.preventDefault();
     }
     if (e.key === 'Shift') {
       loftHeld = true;
+      loftToggleBtn.classList.add('active');
       return;
     }
     if (screen === 'menu' && (e.code === 'Space' || e.code === 'Enter')) {
@@ -777,46 +1047,74 @@
       startMatch(selectedMode);
       return;
     }
-    if (screen !== 'playing') return;
-    if (e.repeat) return;
-
+    if (screen !== 'playing' || e.repeat) return;
     ensureAudio();
-    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyS') {
-      triggerSwing('center', loftHeld);
-    } else if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
-      triggerSwing('left', loftHeld);
-    } else if (e.code === 'KeyD' || e.code === 'ArrowRight') {
-      triggerSwing('right', loftHeld);
-    } else if (e.code === 'KeyW') {
-      triggerSwing('center', true);
+
+    switch (e.code) {
+      case 'Space':
+      case 'ArrowUp':
+        triggerShot('straight', loftHeld);
+        break;
+      case 'KeyW':
+        triggerShot('straight', true);
+        break;
+      case 'KeyA':
+      case 'ArrowLeft':
+        triggerShot('pull', loftHeld);
+        break;
+      case 'KeyD':
+      case 'ArrowRight':
+        triggerShot('cut', loftHeld);
+        break;
+      case 'KeyQ':
+        triggerShot('ondrive', loftHeld);
+        break;
+      case 'KeyE':
+        triggerShot('cover', loftHeld);
+        break;
+      case 'KeyH':
+      case 'Digit2':
+        triggerShot('helicopter', true);
+        break;
+      case 'KeyS':
+      case 'ArrowDown':
+        triggerShot('scoop', true);
+        break;
+      case 'Digit1':
+        triggerShot('sweep', loftHeld);
+        break;
+      case 'KeyB':
+        triggerShot('defend', false);
+        break;
+      default:
+        break;
     }
   });
 
   window.addEventListener('keyup', (e) => {
-    if (e.key === 'Shift') loftHeld = false;
+    if (e.key === 'Shift') {
+      loftHeld = false;
+      if (!loftToggleActive) loftToggleBtn.classList.remove('active');
+    }
   });
 
   // ---------- Update Loop ----------
   let lastTime = performance.now();
 
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
   function update(dt) {
-    // Banner fade timer
     if (callHideTimer > 0) {
       callHideTimer -= dt;
-      if (callHideTimer <= 0) {
-        callBanner.classList.add('hidden');
-      }
+      if (callHideTimer <= 0) callBanner.classList.add('hidden');
     }
+    if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 0.65);
+    if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
 
-    // Screen flash
-    if (flashAlpha > 0) {
-      flashAlpha = Math.max(0, flashAlpha - dt * 0.65);
-    }
-
-    // Shake
-    if (shakeTime > 0) {
-      shakeTime = Math.max(0, shakeTime - dt);
-    }
+    // Smooth batter footwork
+    batter.shiftX = lerp(batter.shiftX, batter.swinging ? batter.targetShiftX : 0, Math.min(1, dt * 14));
 
     // Particles
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -826,475 +1124,667 @@
         particles.splice(i, 1);
         continue;
       }
-      p.vy += p.gravity * dt;
+      p.vy -= 9.8 * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      if (p.y < 0.02) {
+        p.y = 0.02;
+        p.vy = -p.vy * 0.32;
+      }
     }
 
     // Broken stumps physics
     if (stumps.broken) {
       stumps.pieces.forEach((s) => {
-        s.vy += 820 * dt;
+        s.vy -= 11.5 * dt;
         s.x += s.vx * dt;
         s.y += s.vy * dt;
+        s.z += s.vz * dt;
         s.rot += s.vr * dt;
+        if (s.y < 0.04) {
+          s.y = 0.04;
+          s.vy = -s.vy * 0.25;
+          s.vx *= 0.85;
+          s.vz *= 0.85;
+        }
       });
     }
 
     // Batter swing animation
     if (batter.swinging) {
       batter.swingTime += dt;
-      // Allow late-frame contact right inside the swing window
-      if (phase === 'bowling' && !batter.hasHitThisBall && batter.swingTime < 0.14) {
+      if (phase === 'bowling' && !batter.hasHitThisBall && batter.swingTime < 0.16) {
         evaluateContact();
       }
       if (batter.swingTime >= batter.swingDuration) {
         batter.swinging = false;
-        batter.shiftX = 0;
       }
     }
 
-    if (screen !== 'playing') return;
+    if (screen === 'playing') {
+      if (phase === 'runup') {
+        phaseTimer -= dt;
+        bowler.runProgress = Math.min(1, 1 - phaseTimer / 0.72);
+        bowler.z = lerp(PITCH_LEN + 5.2, PITCH_LEN - 0.5, bowler.runProgress);
+        bowler.armAngle = bowler.runProgress * Math.PI * 1.65;
+        if (phaseTimer <= 0) phase = 'bowling';
+      } else if (phase === 'bowling') {
+        ball.seamAngle += dt * 18;
+        if (!ball.bounced) ball.vx += currentDelivery.swing * dt;
+        else ball.vx += currentDelivery.turn * dt;
+        ball.vy -= 9.8 * dt;
+        ball.x += ball.vx * dt;
+        ball.y += ball.vy * dt;
+        ball.z += ball.vz * dt;
 
-    if (phase === 'runup') {
-      phaseTimer -= dt;
-      bowler.runProgress = Math.min(1, 1 - phaseTimer / 0.78);
-      bowler.armAngle = bowler.runProgress * Math.PI * 1.4;
-      if (phaseTimer <= 0) {
-        phase = 'bowling';
-      }
-    } else if (phase === 'bowling') {
-      ball.seamAngle += dt * 16;
-      ball.z += ball.vz * dt;
-      // Apply subtle swing before bounce, turn after bounce
-      if (!ball.bounced) {
-        ball.vx += currentDelivery.swing * dt * 0.45;
-      } else {
-        ball.vx += currentDelivery.turn * dt * 0.65;
-      }
-      ball.vy -= 2.55 * dt;
-      ball.x += ball.vx * dt;
-      ball.y += ball.vy * dt;
+        if (ball.y <= 0.036 && !ball.bounced) {
+          ball.y = 0.036;
+          ball.bounced = true;
+          ball.vy = Math.abs(ball.vy) * currentDelivery.bounceMult + 1.15;
+          ball.vx += currentDelivery.turn * 0.85;
+          sfxBounce();
+          spawnParticles3D(ball.x, 0.06, ball.z, 8, '#e2c997', 2.4);
+        }
 
-      if (ball.y <= 0 && !ball.bounced) {
-        ball.y = 0;
-        ball.bounced = true;
-        ball.vy = Math.abs(ball.vy) * 0.56 * currentDelivery.bounceH + 0.34;
-        // Sharp spin deviation on bounce
-        ball.vx += currentDelivery.turn * 0.42;
-        sfxBounce();
-        const pt = projectPitch(ball.x, 0, ball.z);
-        spawnParticles(pt.x, pt.y, 7, '#e2c997', 25, 85, 1.5, 3.2, 180);
-      }
+        ball.trail.push({ x: ball.x, y: ball.y, z: ball.z });
+        if (ball.trail.length > 18) ball.trail.shift();
 
-      const proj = projectPitch(ball.x, ball.y, ball.z);
-      ball.trail.push({ x: proj.x, y: proj.y, life: 0.22 });
-      if (ball.trail.length > 14) ball.trail.shift();
+        if (ball.z <= -0.65 && !batter.hasHitThisBall) {
+          handleMissedBall();
+        }
+      } else if (phase === 'flight') {
+        ball.hitTimer += dt;
+        ball.vy -= 9.8 * dt;
+        ball.x += ball.vx * dt;
+        ball.y += ball.vy * dt;
+        ball.z += ball.vz * dt;
 
-      if (ball.z >= 1.03 && !batter.hasHitThisBall) {
-        handleMissedBall();
+        if (ball.y <= 0.05) {
+          ball.y = 0.05;
+          ball.vy = Math.abs(ball.vy) * 0.36;
+          ball.vx *= 0.88;
+          ball.vz *= 0.88;
+        }
+
+        // Fielders chase ball in 3D
+        fielders.forEach((f) => {
+          const dx = ball.x - f.x;
+          const dz = ball.z - f.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 0.8 && dist < 34) {
+            f.x += (dx / dist) * 6.5 * dt;
+            f.z += (dz / dist) * 6.5 * dt;
+          }
+        });
+
+        ball.trail.push({ x: ball.x, y: ball.y, z: ball.z });
+        if (ball.trail.length > 34) ball.trail.shift();
+
+        if (ball.hitTimer >= 1.9) {
+          prepareNextDelivery();
+        }
+      } else if (phase === 'result') {
+        phaseTimer -= dt;
+        if (phaseTimer <= 0) prepareNextDelivery();
       }
+    }
+
+    // Dynamic 3D Camera Choreography
+    let goalX = 0;
+    let goalY = 3.05;
+    let goalZ = -6.0;
+    let goalTX = 0;
+    let goalTY = 0.95;
+    let goalTZ = 12.0;
+
+    if (screen === 'menu') {
+      // Gentle cinematic orbit around the pitch on the start screen
+      const t = performance.now() * 0.00022;
+      goalX = Math.sin(t) * 6.5;
+      goalY = 4.2 + Math.cos(t * 1.4) * 0.5;
+      goalZ = -6.8;
+      goalTX = 0;
+      goalTY = 1.0;
+      goalTZ = 10.5;
     } else if (phase === 'flight') {
-      ball.hitTimer += dt;
-      ball.hitX += ball.hitVX * dt;
-      ball.hitY += ball.hitVY * dt;
-      ball.hitVZ -= 1.05 * dt;
-      ball.hitZ += ball.hitVZ * dt;
-      if (ball.hitZ <= 0) {
-        ball.hitZ = 0;
-        ball.hitBounced = true;
-        ball.hitVZ = Math.abs(ball.hitVZ) * 0.36;
-        ball.hitVX *= 0.88;
-        ball.hitVY *= 0.88;
-      }
-      if (ball.hitTimer >= 1.65) {
-        prepareNextDelivery();
-      }
-    } else if (phase === 'result') {
-      phaseTimer -= dt;
-      if (phaseTimer <= 0) {
-        prepareNextDelivery();
-      }
+      // Pull camera up & back to follow the ball soaring through the 3D stadium!
+      const follow = Math.min(1, ball.hitTimer * 2.2);
+      goalX = lerp(0, ball.x * 0.32, follow);
+      goalY = lerp(3.05, Math.min(19, 10.5 + ball.y * 0.42), follow);
+      goalZ = lerp(-6.0, -18.5, follow);
+      goalTX = lerp(0, ball.x * 0.65, follow);
+      goalTY = lerp(0.95, Math.max(1.0, ball.y * 0.55), follow);
+      goalTZ = lerp(12.0, ball.z * 0.62 + 6.0, follow);
+    } else if (phase === 'bowling') {
+      // Slight subtle tracking focus toward approaching line
+      goalX = ball.x * 0.14;
+      goalY = 2.9;
+      goalZ = -5.85;
+      goalTX = ball.x * 0.25;
+      goalTY = 0.92;
+      goalTZ = Math.max(6, ball.z * 0.65);
     }
 
-    // Fade trail
-    for (let i = ball.trail.length - 1; i >= 0; i--) {
-      ball.trail[i].life -= dt;
-      if (ball.trail[i].life <= 0) ball.trail.splice(i, 1);
-    }
+    const camRate = Math.min(1, dt * (phase === 'flight' ? 4.2 : 5.5));
+    cam.x = lerp(cam.x, goalX, camRate);
+    cam.y = lerp(cam.y, goalY, camRate);
+    cam.z = lerp(cam.z, goalZ, camRate);
+    cam.tx = lerp(cam.tx, goalTX, camRate);
+    cam.ty = lerp(cam.ty, goalTY, camRate);
+    cam.tz = lerp(cam.tz, goalTZ, camRate);
+    basis = getCameraBasis();
   }
 
-  // ---------- Rendering ----------
-  function drawStadiumBackground() {
-    // Rich sky gradient at top
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, height * 0.28);
-    skyGrad.addColorStop(0, '#0f2b3a');
-    skyGrad.addColorStop(0.55, '#1e5266');
-    skyGrad.addColorStop(1, '#2b6f5c');
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, width, height * 0.32);
+  // ---------- 3D Stadium Rendering ----------
+  function drawSkyAndStadiumBowl() {
+    // Rich dusk-to-night sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, height * 0.55);
+    sky.addColorStop(0, '#071a29');
+    sky.addColorStop(0.45, '#113a4d');
+    sky.addColorStop(0.85, '#1e5854');
+    sky.addColorStop(1, '#266146');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height);
 
-    // Distant crowd stands
-    const standY = Math.max(height * 0.145, 76);
-    ctx.fillStyle = '#0d1f18';
-    ctx.fillRect(0, standY - 26, width, 54);
+    // Subtle horizon glow
+    const horizon = project3D(0, 0, 120);
+    const hy = horizon ? horizon.y : height * 0.28;
+    const hGlow = ctx.createLinearGradient(0, hy - 90, 0, hy + 40);
+    hGlow.addColorStop(0, 'rgba(240, 180, 41, 0)');
+    hGlow.addColorStop(0.65, 'rgba(240, 180, 41, 0.09)');
+    hGlow.addColorStop(1, 'rgba(18, 70, 38, 0.9)');
+    ctx.fillStyle = hGlow;
+    ctx.fillRect(0, hy - 90, width, 130);
 
-    // Subtle crowd texture lights
-    ctx.fillStyle = 'rgba(245, 240, 220, 0.08)';
-    for (let i = 0; i < Math.ceil(width / 16); i++) {
-      const cx = i * 16 + ((i % 3) * 3);
-      const cy = standY - 16 + ((i * 7) % 24);
-      ctx.fillRect(cx, cy, 4, 4);
+    // Ground plane outfield base
+    ctx.fillStyle = '#154b2a';
+    ctx.fillRect(0, Math.max(0, hy - 2), width, height - Math.max(0, hy - 2));
+
+    // 3D Curved Outfield Oval & Mowed Stripes
+    const segments = 48;
+    const ovalPts = [];
+    for (let i = 0; i <= segments; i++) {
+      const a = (i / segments) * Math.PI * 2;
+      ovalPts.push([Math.cos(a) * (BOUNDARY_R + 4), 0, Math.sin(a) * (BOUNDARY_R + 4) + 10]);
+    }
+    drawPoly3D(ovalPts, '#1c6036', null);
+
+    // Mowed grass stripes across the 3D field
+    for (let z = -34; z <= 64; z += 6) {
+      if (Math.floor(z / 6) % 2 === 0) continue;
+      drawPoly3D(
+        [[-52, 0.01, z], [52, 0.01, z], [52, 0.01, z + 3], [-52, 0.01, z + 3]],
+        'rgba(255,255,255,0.036)'
+      );
     }
 
-    // White sightscreen right behind bowler's arm
-    const ssW = Math.min(width * 0.24, 210);
-    const ssH = 44;
-    ctx.fillStyle = '#e7ebe8';
-    ctx.fillRect(width * 0.5 - ssW * 0.5, standY - 18, ssW, ssH);
-    ctx.strokeStyle = '#9aa89e';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(width * 0.5 - ssW * 0.5, standY - 18, ssW, ssH);
+    // 3D Boundary rope ring
+    ctx.strokeStyle = 'rgba(248, 250, 252, 0.72)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < segments; i++) {
+      const a1 = (i / segments) * Math.PI * 2;
+      const a2 = ((i + 1) / segments) * Math.PI * 2;
+      drawLine3D(
+        [Math.cos(a1) * BOUNDARY_R, 0.04, Math.sin(a1) * BOUNDARY_R + 10],
+        [Math.cos(a2) * BOUNDARY_R, 0.04, Math.sin(a2) * BOUNDARY_R + 10],
+        'rgba(248,250,252,0.75)',
+        3
+      );
+    }
 
-    // Floodlight towers
-    const drawTower = (tx) => {
-      ctx.fillStyle = 'rgba(255, 250, 220, 0.9)';
-      ctx.fillRect(tx - 16, standY - 68, 32, 10);
-      const glow = ctx.createRadialGradient(tx, standY - 63, 4, tx, standY - 63, 90);
-      glow.addColorStop(0, 'rgba(255, 248, 200, 0.34)');
-      glow.addColorStop(1, 'rgba(255, 248, 200, 0)');
-      ctx.fillStyle = glow;
+    // 30-yard inner circle (dashed)
+    for (let i = 0; i < 36; i++) {
+      if (i % 2 === 1) continue;
+      const a1 = (i / 36) * Math.PI * 2;
+      const a2 = ((i + 1) / 36) * Math.PI * 2;
+      drawLine3D(
+        [Math.cos(a1) * INNER_CIRCLE_R, 0.03, Math.sin(a1) * INNER_CIRCLE_R + 10],
+        [Math.cos(a2) * INNER_CIRCLE_R, 0.03, Math.sin(a2) * INNER_CIRCLE_R + 10],
+        'rgba(248,250,252,0.34)',
+        1.6
+      );
+    }
+
+    // 3D Tiered Stadium Bowl + LED Advertising Boards
+    const standR = BOUNDARY_R + 5.5;
+    for (let i = 0; i < 32; i++) {
+      const a1 = (i / 32) * Math.PI * 2;
+      const a2 = ((i + 1) / 32) * Math.PI * 2;
+      const x1 = Math.cos(a1) * standR;
+      const z1 = Math.sin(a1) * standR + 10;
+      const x2 = Math.cos(a2) * standR;
+      const z2 = Math.sin(a2) * standR + 10;
+      if (z1 < -12 && z2 < -12) continue;
+
+      // LED perimeter board
+      const adColor = i % 3 === 0 ? '#1e3a8a' : i % 3 === 1 ? '#0f766e' : '#7c2d12';
+      drawPoly3D(
+        [[x1, 0, z1], [x2, 0, z2], [x2, 1.8, z2], [x1, 1.8, z1]],
+        adColor,
+        'rgba(255,255,255,0.18)',
+        0.8
+      );
+
+      // Lower & upper stadium crowd tiers
+      drawPoly3D(
+        [[x1, 1.8, z1], [x2, 1.8, z2], [x2 * 1.12, 12.5, z2 * 1.06], [x1 * 1.12, 12.5, z1 * 1.06]],
+        i % 2 === 0 ? '#11221b' : '#162b22',
+        'rgba(255,255,255,0.05)',
+        0.8
+      );
+      // Roof rim
+      drawLine3D(
+        [x1 * 1.12, 12.8, z1 * 1.06],
+        [x2 * 1.12, 12.8, z2 * 1.06],
+        'rgba(226, 232, 240, 0.25)',
+        2
+      );
+    }
+
+    // 3D Floodlight Pylons + Volumetric Light Cones
+    const towers = [
+      [-40, 48],
+      [40, 48],
+      [-50, 12],
+      [50, 12],
+    ];
+    towers.forEach(([tx, tz]) => {
+      const base = project3D(tx, 0, tz);
+      const top = project3D(tx, 30, tz);
+      if (!base || !top) return;
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = Math.max(2, top.scale * 0.65);
       ctx.beginPath();
-      ctx.arc(tx, standY - 63, 90, 0, Math.PI * 2);
+      ctx.moveTo(base.x, base.y);
+      ctx.lineTo(top.x, top.y);
+      ctx.stroke();
+
+      // Light panel glow
+      const r = Math.max(12, top.scale * 6.5);
+      const g = ctx.createRadialGradient(top.x, top.y, 2, top.x, top.y, r * 2.2);
+      g.addColorStop(0, 'rgba(255, 252, 224, 0.95)');
+      g.addColorStop(0.25, 'rgba(255, 245, 196, 0.38)');
+      g.addColorStop(1, 'rgba(255, 245, 196, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(top.x, top.y, r * 2.2, 0, Math.PI * 2);
       ctx.fill();
-    };
-    drawTower(width * 0.14);
-    drawTower(width * 0.86);
+    });
 
-    // Lush mowed-stripe outfield grass
-    const grassTop = Math.max(height * 0.19, 108);
-    const turfGrad = ctx.createLinearGradient(0, grassTop, 0, height);
-    turfGrad.addColorStop(0, '#18542f');
-    turfGrad.addColorStop(0.5, '#1d6538');
-    turfGrad.addColorStop(1, '#124023');
-    ctx.fillStyle = turfGrad;
-    ctx.fillRect(0, grassTop, width, height - grassTop);
-
-    // Horizontal mowing stripes
-    const stripes = 10;
-    for (let i = 0; i < stripes; i++) {
-      if (i % 2 === 0) continue;
-      const y1 = grassTop + ((height - grassTop) * Math.pow(i / stripes, 1.3));
-      const y2 = grassTop + ((height - grassTop) * Math.pow((i + 1) / stripes, 1.3));
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
-      ctx.fillRect(0, y1, width, y2 - y1);
-    }
-
-    // Boundary rope curve in the background
-    ctx.strokeStyle = 'rgba(245, 245, 240, 0.55)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.ellipse(width * 0.5, grassTop + 2, width * 0.58, 16, 0, 0, Math.PI);
-    ctx.stroke();
+    // 3D Sightscreen directly behind bowler
+    drawPoly3D(
+      [[-5.2, 0, PITCH_LEN + 18], [5.2, 0, PITCH_LEN + 18], [5.2, 5.4, PITCH_LEN + 18], [-5.2, 5.4, PITCH_LEN + 18]],
+      '#eef2ef',
+      '#94a3b8',
+      1.6
+    );
   }
 
-  function drawPitch() {
-    const { cx, horizonY, bottomY, topHalfW, botHalfW } = getPitchMetrics();
-    const extendBot = height + 30;
-    const extFactor = (extendBot - horizonY) / (bottomY - horizonY);
-    const extBotHalfW = topHalfW + (botHalfW - topHalfW) * extFactor;
+  function drawPitch3D() {
+    // Main clay strip
+    drawPoly3D(
+      [
+        [-PITCH_HALF_W, 0.02, -1.6],
+        [PITCH_HALF_W, 0.02, -1.6],
+        [PITCH_HALF_W, 0.02, PITCH_LEN + 2.2],
+        [-PITCH_HALF_W, 0.02, PITCH_LEN + 2.2],
+      ],
+      '#d5b986',
+      '#9c7d47',
+      1.5
+    );
 
-    // Clay pitch trapezoid
-    const pitchGrad = ctx.createLinearGradient(0, horizonY, 0, height);
-    pitchGrad.addColorStop(0, '#b5945e');
-    pitchGrad.addColorStop(0.35, '#d5b986');
-    pitchGrad.addColorStop(1, '#dfc799');
-    ctx.fillStyle = pitchGrad;
-    ctx.beginPath();
-    ctx.moveTo(cx - topHalfW, horizonY);
-    ctx.lineTo(cx + topHalfW, horizonY);
-    ctx.lineTo(cx + extBotHalfW, extendBot);
-    ctx.lineTo(cx - extBotHalfW, extendBot);
-    ctx.closePath();
-    ctx.fill();
+    // Subtle rough wear patches near bowler's landing area
+    drawPoly3D(
+      [[-0.85, 0.025, 16.5], [-0.15, 0.025, 16.5], [-0.15, 0.025, 18.8], [-0.85, 0.025, 18.8]],
+      'rgba(128, 96, 52, 0.22)'
+    );
+    drawPoly3D(
+      [[-0.45, 0.025, 4.2], [0.45, 0.025, 4.2], [0.45, 0.025, 6.8], [-0.45, 0.025, 6.8]],
+      'rgba(128, 96, 52, 0.14)'
+    );
 
-    // Subtle pitch edge border
-    ctx.strokeStyle = 'rgba(110, 82, 42, 0.45)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Crease lines (bowler end & batter popping crease)
-    ctx.strokeStyle = 'rgba(250, 250, 246, 0.88)';
-    ctx.lineWidth = 3;
+    // Creases
+    // Batter popping crease (z = 1.22m ahead of stumps)
+    drawLine3D([-1.85, 0.03, 1.22], [1.85, 0.03, 1.22], '#f8fafc', 3);
+    // Batter bowling crease
+    drawLine3D([-1.32, 0.03, -0.35], [1.32, 0.03, -0.35], '#f8fafc', 2.2);
+    // Return creases
+    drawLine3D([-1.32, 0.03, 1.22], [-1.32, 0.03, -0.95], '#f8fafc', 2);
+    drawLine3D([1.32, 0.03, 1.22], [1.32, 0.03, -0.95], '#f8fafc', 2);
 
     // Far bowling crease
-    const farLeft = projectPitch(-1.1, 0, 0.06);
-    const farRight = projectPitch(1.1, 0, 0.06);
-    ctx.beginPath();
-    ctx.moveTo(farLeft.x, farLeft.y);
-    ctx.lineTo(farRight.x, farRight.y);
-    ctx.stroke();
+    drawLine3D([-1.85, 0.03, PITCH_LEN - 1.22], [1.85, 0.03, PITCH_LEN - 1.22], '#f8fafc', 2);
+    drawLine3D([-1.32, 0.03, PITCH_LEN], [1.32, 0.03, PITCH_LEN], '#f8fafc', 2);
 
-    // Batter popping crease
-    const popLeft = projectPitch(-1.25, 0, 0.90);
-    const popRight = projectPitch(1.25, 0, 0.90);
-    ctx.beginPath();
-    ctx.moveTo(popLeft.x, popLeft.y);
-    ctx.lineTo(popRight.x, popRight.y);
-    ctx.stroke();
-
-    // Batter return creases
-    const retLTop = projectPitch(-0.82, 0, 0.90);
-    const retLBot = projectPitch(-0.82, 0, 1.07);
-    const retRTop = projectPitch(0.82, 0, 0.90);
-    const retRBot = projectPitch(0.82, 0, 1.07);
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(retLTop.x, retLTop.y);
-    ctx.lineTo(retLBot.x, retLBot.y);
-    ctx.moveTo(retRTop.x, retRTop.y);
-    ctx.lineTo(retRBot.x, retRBot.y);
-    ctx.stroke();
-
-    // Pitch bounce marker (shows player where the ball will pitch!)
+    // Pitch bounce marker ring (shows line & length clearly!)
     if (screen === 'playing' && (phase === 'runup' || phase === 'bowling')) {
-      const m = projectPitch(ball.bounceX, 0, ball.bounceZ);
-      const pulse = 1 + Math.sin(performance.now() * 0.012) * 0.14;
-      const rx = 18 * m.scale * pulse;
-      const ry = 7 * m.scale * pulse;
-      ctx.save();
-      ctx.strokeStyle = currentDelivery.color;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.ellipse(m.x, m.y, rx, ry, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = `${currentDelivery.color}33`;
-      ctx.fill();
-      ctx.restore();
+      const pulse = 1 + Math.sin(performance.now() * 0.013) * 0.15;
+      const r = 0.42 * pulse;
+      const pts = [];
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2;
+        pts.push([ball.bounceX + Math.cos(a) * r, 0.035, ball.bounceZ + Math.sin(a) * r * 1.15]);
+      }
+      drawPoly3D(pts, `${currentDelivery.color}38`, currentDelivery.color, 2.5);
     }
   }
 
-  function drawStumps(z, brokenState = false) {
+  function drawFielders3D() {
+    fielders.forEach((f) => {
+      const base = project3D(f.x, 0, f.z);
+      const head = project3D(f.x, 1.65, f.z);
+      if (!base || !head) return;
+      const h = Math.max(8, base.y - head.y);
+      const w = h * 0.34;
+      // Shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(base.x, base.y, w * 0.85, Math.max(2, w * 0.3), 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Body
+      ctx.fillStyle = '#2563eb';
+      ctx.fillRect(base.x - w / 2, base.y - h * 0.72, w, h * 0.52);
+      // Head
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(head.x, head.y, Math.max(2, w * 0.38), 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function drawStumps3D(zPos, brokenState = false) {
     if (brokenState) {
       stumps.pieces.forEach((s) => {
+        const p = project3D(s.x, s.y, s.z);
+        if (!p) return;
         ctx.save();
-        ctx.translate(s.x, s.y);
+        ctx.translate(p.x, p.y);
         ctx.rotate(s.rot);
         ctx.fillStyle = s.color;
-        ctx.fillRect(-s.w / 2, -s.h / 2, s.w, s.h);
+        ctx.fillRect((-s.w * p.scale) / 2, (-s.h * p.scale) / 2, Math.max(2, s.w * p.scale), Math.max(3, s.h * p.scale));
         ctx.restore();
       });
       return;
     }
 
-    const center = projectPitch(0, 0, z);
-    const stumpH = (z > 0.5 ? 68 : 26) * center.scale;
-    const stumpW = Math.max(2.5, (z > 0.5 ? 6.5 : 3) * center.scale);
-    const gap = (z > 0.5 ? 16 : 7.5) * center.scale;
-
+    const xs = [-0.114, 0, 0.114];
+    const h = 0.71;
     // Ground shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
-    ctx.beginPath();
-    ctx.ellipse(center.x + 6 * center.scale, center.y, gap * 1.4, 4 * center.scale, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 3 stumps
-    for (let i = -1; i <= 1; i++) {
-      const sx = center.x + i * gap;
-      ctx.fillStyle = i === 0 ? '#ebd094' : '#dfc07c';
-      ctx.strokeStyle = '#735327';
-      ctx.lineWidth = 1;
-      ctx.fillRect(sx - stumpW / 2, center.y - stumpH, stumpW, stumpH);
-      ctx.strokeRect(sx - stumpW / 2, center.y - stumpH, stumpW, stumpH);
+    const sh = project3D(0.18, 0.02, zPos - 0.1);
+    if (sh) {
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(sh.x, sh.y, Math.max(4, sh.scale * 0.24), Math.max(2, sh.scale * 0.07), 0, 0, Math.PI * 2);
+      ctx.fill();
     }
 
+    xs.forEach((sx, idx) => {
+      const bot = project3D(sx, 0, zPos);
+      const top = project3D(sx, h, zPos);
+      if (!bot || !top) return;
+      ctx.strokeStyle = idx === 1 ? '#f0d497' : '#dcbd7c';
+      ctx.lineWidth = Math.max(2, bot.scale * 0.042);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(bot.x, bot.y);
+      ctx.lineTo(top.x, top.y);
+      ctx.stroke();
+    });
     // Bails
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(center.x - gap - stumpW * 0.3, center.y - stumpH - 3.5 * center.scale, gap * 2 + stumpW * 0.6, 3.5 * center.scale);
+    drawLine3D([-0.125, h + 0.02, zPos], [0.125, h + 0.02, zPos], '#facc15', Math.max(2.5, (project3D(0, h, zPos)?.scale || 10) * 0.036));
   }
 
-  function drawBowler() {
-    const startZ = -0.05;
-    const z = phase === 'runup' ? startZ + bowler.runProgress * 0.11 : 0.06;
-    const p = projectPitch(-0.18, 0, Math.max(0.01, z));
-    const s = p.scale * 1.15;
+  function drawBowler3D() {
+    const bx = -0.34;
+    const bz = bowler.z;
+    const pBase = project3D(bx, 0, bz);
+    const pHead = project3D(bx, 1.72, bz);
+    if (!pBase || !pHead) return;
+    const h = Math.max(14, pBase.y - pHead.y);
+    const w = h * 0.34;
 
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    // Shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.fillStyle = 'rgba(0,0,0,0.26)';
     ctx.beginPath();
-    ctx.ellipse(0, 2, 16 * s, 5 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(pBase.x, pBase.y, w * 0.85, Math.max(2, w * 0.25), 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Legs
+    const stride = phase === 'runup' ? Math.sin(bowler.runProgress * Math.PI * 6) * w * 0.42 : 0;
     ctx.strokeStyle = '#f1f5f9';
-    ctx.lineWidth = 6 * s;
+    ctx.lineWidth = Math.max(2, w * 0.28);
     ctx.lineCap = 'round';
-    const stride = phase === 'runup' ? Math.sin(bowler.runProgress * Math.PI * 6) * 7 * s : 2 * s;
     ctx.beginPath();
-    ctx.moveTo(-4 * s, -22 * s);
-    ctx.lineTo(-5 * s + stride, -2 * s);
-    ctx.moveTo(4 * s, -22 * s);
-    ctx.lineTo(5 * s - stride, -2 * s);
+    ctx.moveTo(pBase.x - w * 0.2, pBase.y - h * 0.38);
+    ctx.lineTo(pBase.x - w * 0.25 + stride, pBase.y);
+    ctx.moveTo(pBase.x + w * 0.2, pBase.y - h * 0.38);
+    ctx.lineTo(pBase.x + w * 0.25 - stride, pBase.y);
     ctx.stroke();
 
-    // Torso (Jersey)
+    // Torso
     ctx.fillStyle = '#1d4ed8';
     ctx.beginPath();
-    ctx.roundRect(-10 * s, -48 * s, 20 * s, 27 * s, 6 * s);
+    ctx.roundRect(pBase.x - w * 0.48, pBase.y - h * 0.78, w * 0.96, h * 0.42, 4);
     ctx.fill();
 
     // Head
     ctx.fillStyle = '#d6a57c';
     ctx.beginPath();
-    ctx.arc(0, -56 * s, 7.5 * s, 0, Math.PI * 2);
+    ctx.arc(pHead.x, pHead.y, Math.max(3, w * 0.36), 0, Math.PI * 2);
     ctx.fill();
 
-    // Bowling arm rotating over
+    // Rotating bowling arm
     ctx.save();
-    ctx.translate(10 * s, -44 * s);
-    const armA = phase === 'runup' ? bowler.armAngle : -Math.PI * 0.15;
-    ctx.rotate(armA);
+    ctx.translate(pBase.x + w * 0.5, pBase.y - h * 0.72);
+    ctx.rotate(phase === 'runup' ? bowler.armAngle : -0.3);
     ctx.strokeStyle = '#f1f5f9';
-    ctx.lineWidth = 5 * s;
+    ctx.lineWidth = Math.max(2, w * 0.2);
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.lineTo(0, -22 * s);
+    ctx.lineTo(0, -h * 0.32);
     ctx.stroke();
-    ctx.restore();
-
     ctx.restore();
   }
 
-  function drawBatterAndBat() {
-    const p = projectPitch(batter.shiftX, 0, 0.96);
-    const s = Math.min(width / 900, 1.08) * 1.15;
+  function drawBatterAndBat3D() {
+    const bx = batter.shiftX - 0.52;
+    const bz = 0.55;
+    const pBase = project3D(bx, 0, bz);
+    const pTop = project3D(bx, 1.72, bz);
+    if (!pBase || !pTop) return;
 
-    ctx.save();
-    ctx.translate(p.x - 42 * s, p.y + 8 * s);
+    const h = pBase.y - pTop.y;
+    const w = h * 0.36;
 
-    // Bat swing progress (0 -> 1)
-    let batAngle = 0.55; // Ready stance
+    // Shot-specific bat & pose animation
+    let t = batter.swinging ? Math.min(1, batter.swingTime / batter.swingDuration) : 0;
+    const curve = Math.sin(t * Math.PI);
+    let batRot = 0.62;
+    let bodyLean = 0;
+    let squat = 0;
+
     if (batter.swinging) {
-      const t = batter.swingTime / batter.swingDuration;
-      const swingCurve = Math.sin(Math.min(1, t) * Math.PI);
-      if (batter.swingDir === 'left') batAngle = 0.55 - swingCurve * 2.55;
-      else if (batter.swingDir === 'right') batAngle = 0.55 + swingCurve * 1.65;
-      else batAngle = 0.55 - swingCurve * 2.05;
+      switch (batter.shotKey) {
+        case 'pull':
+          batRot = 0.62 - curve * 2.9;
+          bodyLean = -0.16 * curve;
+          break;
+        case 'cut':
+          batRot = 0.62 + curve * 1.9;
+          bodyLean = 0.14 * curve;
+          break;
+        case 'sweep':
+          batRot = 0.62 - curve * 2.7;
+          squat = h * 0.14 * curve;
+          bodyLean = -0.12 * curve;
+          break;
+        case 'helicopter':
+          batRot = 0.62 - t * Math.PI * 2.4;
+          bodyLean = -0.08 * curve;
+          break;
+        case 'scoop':
+          batRot = -0.4 - curve * 1.5;
+          squat = h * 0.18 * curve;
+          break;
+        case 'cover':
+          batRot = 0.62 + curve * 1.3;
+          bodyLean = 0.1 * curve;
+          break;
+        case 'ondrive':
+          batRot = 0.62 - curve * 1.85;
+          bodyLean = -0.08 * curve;
+          break;
+        case 'defend':
+          batRot = 0.25 + curve * 0.22;
+          squat = h * 0.05 * curve;
+          break;
+        default: // straight
+          batRot = 0.62 - curve * 2.1;
+          break;
+      }
     }
 
-    // Silhouette / stylized batter pads & body (semi-transparent from behind so player always sees ball)
     ctx.save();
-    ctx.globalAlpha = 0.88;
+    ctx.translate(pBase.x, pBase.y + squat);
+
     // Shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
     ctx.beginPath();
-    ctx.ellipse(6 * s, 6 * s, 30 * s, 9 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(0.08 * w, -squat + 2, w * 0.9, w * 0.26, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    ctx.rotate(bodyLean);
+
+    // Semi-transparent body so the player always has a clear line of sight on the ball
+    ctx.save();
+    ctx.globalAlpha = 0.9;
     // Pads
     ctx.fillStyle = '#f8fafc';
     ctx.beginPath();
-    ctx.roundRect(-14 * s, -48 * s, 14 * s, 50 * s, 6 * s);
-    ctx.roundRect(4 * s, -48 * s, 14 * s, 50 * s, 6 * s);
+    ctx.roundRect(-w * 0.44, -h * 0.42, w * 0.36, h * 0.42, 6);
+    ctx.roundRect(w * 0.06, -h * 0.42, w * 0.36, h * 0.42, 6);
     ctx.fill();
 
-    // Torso
-    ctx.fillStyle = '#0f766e';
+    // Jersey Torso
+    const jersey = ctx.createLinearGradient(-w * 0.5, -h * 0.85, w * 0.5, -h * 0.4);
+    jersey.addColorStop(0, '#14b8a6');
+    jersey.addColorStop(1, '#0f5c57');
+    ctx.fillStyle = jersey;
     ctx.beginPath();
-    ctx.roundRect(-18 * s, -96 * s, 40 * s, 52 * s, 10 * s);
+    ctx.roundRect(-w * 0.48, -h * 0.82, w * 0.96, h * 0.44, 10);
     ctx.fill();
 
-    // Helmet
-    ctx.fillStyle = '#0f3f3c';
+    // Helmet & Grille
+    ctx.fillStyle = '#0d3b38';
     ctx.beginPath();
-    ctx.arc(2 * s, -110 * s, 16 * s, 0, Math.PI * 2);
+    ctx.arc(0, -h * 0.92, w * 0.4, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#d1d5db';
-    ctx.lineWidth = 2 * s;
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(6 * s, -108 * s, 12 * s, -0.5, 0.9);
+    ctx.arc(w * 0.08, -h * 0.9, w * 0.31, -0.5, 0.9);
     ctx.stroke();
     ctx.restore();
 
-    // Willow Bat
+    // 3D Beveled Willow Bat
     ctx.save();
-    ctx.translate(22 * s, -60 * s);
-    ctx.rotate(batAngle);
+    ctx.translate(w * 0.52, -h * 0.56);
+    ctx.rotate(batRot);
 
-    // Swing motion arc trail
     if (batter.swinging) {
-      ctx.save();
-      ctx.strokeStyle = 'rgba(240, 180, 41, 0.36)';
-      ctx.lineWidth = 18 * s;
+      const col = (SHOTS[batter.shotKey] || SHOTS.straight).color;
+      ctx.strokeStyle = `${col}66`;
+      ctx.lineWidth = Math.max(8, w * 0.42);
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(0, 0, 62 * s, -0.45, 0.35);
+      ctx.arc(0, 0, h * 0.42, -0.5, 0.4);
       ctx.stroke();
-      ctx.restore();
     }
 
-    // Handle
+    // Handle grip
     ctx.fillStyle = '#1f2937';
-    ctx.fillRect(-3.5 * s, 0, 7 * s, 24 * s);
-    // Blade (English willow)
-    ctx.fillStyle = '#e7c98f';
-    ctx.strokeStyle = '#735327';
-    ctx.lineWidth = 1.6 * s;
+    ctx.fillRect(-w * 0.09, 0, w * 0.18, h * 0.18);
+    // Blade edge thickness (3D feel)
+    ctx.fillStyle = '#9c7840';
     ctx.beginPath();
-    ctx.roundRect(-9.5 * s, 22 * s, 19 * s, 60 * s, 4 * s);
+    ctx.roundRect(-w * 0.22 + 3, h * 0.16 + 2, w * 0.44, h * 0.46, 4);
+    ctx.fill();
+    // Blade face
+    ctx.fillStyle = '#ecd094';
+    ctx.strokeStyle = '#735327';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-w * 0.22, h * 0.16, w * 0.44, h * 0.46, 4);
     ctx.fill();
     ctx.stroke();
-    // Sweet spot grip sticker
+    // Sweet-spot sticker
     ctx.fillStyle = '#dc2626';
-    ctx.fillRect(-6 * s, 32 * s, 12 * s, 8 * s);
+    ctx.fillRect(-w * 0.15, h * 0.28, w * 0.3, h * 0.06);
     ctx.restore();
 
     ctx.restore();
   }
 
-  function drawBall() {
-    if (phase !== 'bowling') return;
+  function drawBall3D() {
+    if (phase !== 'bowling' && phase !== 'flight') return;
 
-    // Motion trail
-    for (let i = 0; i < ball.trail.length; i++) {
-      const tr = ball.trail[i];
-      const alpha = (i / ball.trail.length) * 0.4;
-      const r = 3 + (i / ball.trail.length) * 6;
-      ctx.fillStyle = `rgba(255, 220, 210, ${alpha})`;
+    // 3D motion ribbon trail
+    const trailCol =
+      phase === 'flight'
+        ? ball.hitIsSix
+          ? 'rgba(240, 180, 41,'
+          : ball.hitIsFour
+          ? 'rgba(96, 165, 250,'
+          : 'rgba(248, 250, 252,'
+        : 'rgba(255, 220, 200,';
+
+    for (let i = 1; i < ball.trail.length; i++) {
+      const p1 = project3D(ball.trail[i - 1].x, ball.trail[i - 1].y, ball.trail[i - 1].z);
+      const p2 = project3D(ball.trail[i].x, ball.trail[i].y, ball.trail[i].z);
+      if (!p1 || !p2) continue;
+      const a = i / ball.trail.length;
+      ctx.strokeStyle = `${trailCol} ${a * 0.72})`;
+      ctx.lineWidth = Math.max(1.5, a * p2.scale * 0.09);
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(tr.x, tr.y, r, 0, Math.PI * 2);
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    }
+
+    // Ground shadow directly beneath the ball
+    const sh = project3D(ball.x, 0.03, ball.z);
+    if (sh) {
+      const sr = Math.max(3, sh.scale * 0.1 * Math.max(0.4, 1.0 - ball.y * 0.04));
+      const sa = Math.max(0.08, 0.42 - ball.y * 0.025);
+      ctx.fillStyle = `rgba(0,0,0,${sa})`;
+      ctx.beginPath();
+      ctx.ellipse(sh.x, sh.y, sr * 1.15, sr * 0.45, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    const p = projectPitch(ball.x, ball.y, ball.z);
-    const radius = Math.max(4.5, 9.5 * p.scale);
+    // Glossy 3D red leather ball
+    const p = project3D(ball.x, ball.y, ball.z);
+    if (!p) return;
+    const radius = Math.max(4.5, Math.min(22, p.scale * 0.092));
 
-    // Ground shadow
-    const shadowAlpha = Math.max(0.12, 0.38 - ball.y * 0.18);
-    ctx.fillStyle = `rgba(0, 0, 0, ${shadowAlpha})`;
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.groundY, radius * 1.05, radius * 0.42, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Red leather ball
-    const bGrad = ctx.createRadialGradient(p.x - radius * 0.3, p.y - radius * 0.3, radius * 0.15, p.x, p.y, radius);
-    bGrad.addColorStop(0, '#ff6b6b');
-    bGrad.addColorStop(0.55, '#c92a2a');
-    bGrad.addColorStop(1, '#6e1010');
-    ctx.fillStyle = bGrad;
+    const grad = ctx.createRadialGradient(p.x - radius * 0.32, p.y - radius * 0.32, radius * 0.12, p.x, p.y, radius);
+    grad.addColorStop(0, '#ff8585');
+    grad.addColorStop(0.5, '#c92a2a');
+    grad.addColorStop(1, '#5e0e0e');
+    ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Rotating white seam
+    // Seam
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(ball.seamAngle);
-    ctx.strokeStyle = 'rgba(255, 255, 250, 0.9)';
+    ctx.strokeStyle = 'rgba(255,255,250,0.92)';
     ctx.lineWidth = Math.max(1, radius * 0.16);
-    ctx.setLineDash([radius * 0.45, radius * 0.25]);
+    ctx.setLineDash([radius * 0.45, radius * 0.22]);
     ctx.beginPath();
     ctx.moveTo(-radius * 0.85, 0);
     ctx.lineTo(radius * 0.85, 0);
@@ -1302,131 +1792,132 @@
     ctx.restore();
   }
 
-  function drawOutfieldShotTracking() {
-    // Top-down oval radar view showing the hit soaring over the boundary!
-    const ovalCX = width * 0.5;
-    const ovalCY = height * 0.52;
-    const ovalR = Math.min(width, height) * 0.39;
-
-    // Deep turf background
-    ctx.fillStyle = '#0f361e';
-    ctx.fillRect(0, 0, width, height);
-
-    // Outfield oval
-    const g = ctx.createRadialGradient(ovalCX, ovalCY, ovalR * 0.1, ovalCX, ovalCY, ovalR * 1.1);
-    g.addColorStop(0, '#237541');
-    g.addColorStop(0.75, '#195c32');
-    g.addColorStop(1, '#114223');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(ovalCX, ovalCY, ovalR, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Boundary rope
-    ctx.strokeStyle = '#f8fafc';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(ovalCX, ovalCY, ovalR - 2, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // 30-yard inner circle
-    ctx.save();
-    ctx.setLineDash([8, 8]);
-    ctx.strokeStyle = 'rgba(248, 250, 252, 0.45)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(ovalCX, ovalCY, ovalR * 0.46, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-
-    // Center pitch strip
-    ctx.fillStyle = '#d5b986';
-    ctx.fillRect(ovalCX - 8, ovalCY - 28, 16, 56);
-
-    // Fielders
-    fielders.forEach((f) => {
-      const fx = ovalCX + Math.cos(f.angle) * ovalR * f.dist;
-      const fy = ovalCY + Math.sin(f.angle) * ovalR * f.dist;
-      ctx.fillStyle = '#2563eb';
-      ctx.strokeStyle = '#f8fafc';
-      ctx.lineWidth = 2;
+  function drawParticles3D() {
+    particles.forEach((pt) => {
+      const p = project3D(pt.x, pt.y, pt.z);
+      if (!p) return;
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
       ctx.beginPath();
-      ctx.arc(fx, fy, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    });
-
-    // Ball position in oval
-    const bx = ovalCX + ball.hitX * ovalR;
-    const by = ovalCY + ball.hitY * ovalR;
-    ball.trail.push({ x: bx, y: by - ball.hitZ * 42, life: 0.65 });
-    if (ball.trail.length > 32) ball.trail.shift();
-
-    // Ball trail arc
-    for (let i = 1; i < ball.trail.length; i++) {
-      const a = i / ball.trail.length;
-      ctx.strokeStyle = ball.hitIsSix
-        ? `rgba(240, 180, 41, ${a * 0.85})`
-        : ball.hitIsFour
-        ? `rgba(96, 165, 250, ${a * 0.85})`
-        : `rgba(248, 250, 252, ${a * 0.65})`;
-      ctx.lineWidth = 2 + a * 5;
-      ctx.beginPath();
-      ctx.moveTo(ball.trail[i - 1].x, ball.trail[i - 1].y);
-      ctx.lineTo(ball.trail[i].x, ball.trail[i].y);
-      ctx.stroke();
-    }
-
-    // Shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    ctx.beginPath();
-    ctx.arc(bx, by, 5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Elevated ball
-    const r = 6 + ball.hitZ * 10;
-    ctx.fillStyle = '#dc2626';
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(bx, by - ball.hitZ * 42, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-
-  function drawParticles() {
-    particles.forEach((p) => {
-      const a = Math.max(0, p.life / p.maxLife);
-      ctx.globalAlpha = a;
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, Math.max(1.5, pt.size * p.scale), 0, Math.PI * 2);
       ctx.fill();
     });
     ctx.globalAlpha = 1;
   }
 
+  function drawWagonWheelMini() {
+    if (screen !== 'playing' || width < 640) return;
+    const r = 46;
+    const cx = width - r - 18;
+    const cy = height - r - 92;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(10, 22, 15, 0.78)';
+    ctx.strokeStyle = 'rgba(245, 245, 240, 0.22)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 30-yard dashed ring
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = 'rgba(245,245,240,0.28)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.48, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Pitch dot
+    ctx.fillStyle = '#d5b986';
+    ctx.fillRect(cx - 2, cy - 6, 4, 12);
+
+    // Shot lines
+    wagonWheel.forEach((w) => {
+      ctx.strokeStyle = w.color;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + w.x * (r - 4), cy - w.z * (r - 4));
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  function drawSwipeOverlay() {
+    if (!swipe.active || !swipe.previewShot) return;
+    const shot = SHOTS[swipe.previewShot];
+    const dx = swipe.currX - swipe.startX;
+    const dy = swipe.currY - swipe.startY;
+    const len = Math.hypot(dx, dy);
+    if (len < 16) return;
+
+    ctx.save();
+    // Anchor ring
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(swipe.startX, swipe.startY, 10, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Glowing swipe vector
+    ctx.strokeStyle = shot.color;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(swipe.startX, swipe.startY);
+    ctx.lineTo(swipe.currX, swipe.currY);
+    ctx.stroke();
+
+    // Arrow head
+    const a = Math.atan2(dy, dx);
+    ctx.fillStyle = shot.color;
+    ctx.beginPath();
+    ctx.moveTo(swipe.currX, swipe.currY);
+    ctx.lineTo(swipe.currX - 14 * Math.cos(a - 0.45), swipe.currY - 14 * Math.sin(a - 0.45));
+    ctx.lineTo(swipe.currX - 14 * Math.cos(a + 0.45), swipe.currY - 14 * Math.sin(a + 0.45));
+    ctx.closePath();
+    ctx.fill();
+
+    // Live shot name pill
+    ctx.font = '800 14px "Barlow Condensed", system-ui, sans-serif';
+    const label = shot.short;
+    const tw = ctx.measureText(label).width;
+    const px = swipe.currX;
+    const py = swipe.currY - 22;
+    ctx.fillStyle = 'rgba(10, 20, 14, 0.9)';
+    ctx.beginPath();
+    ctx.roundRect(px - tw / 2 - 10, py - 12, tw + 20, 22, 11);
+    ctx.fill();
+    ctx.fillStyle = shot.color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, px, py - 1);
+    ctx.restore();
+  }
+
   function render() {
     ctx.save();
     if (shakeTime > 0) {
-      const sx = (Math.random() - 0.5) * 2 * shakeMag;
-      const sy = (Math.random() - 0.5) * 2 * shakeMag;
-      ctx.translate(sx, sy);
+      ctx.translate((Math.random() - 0.5) * 2 * shakeMag, (Math.random() - 0.5) * 2 * shakeMag);
     }
 
-    if (phase === 'flight' && screen === 'playing') {
-      drawOutfieldShotTracking();
+    drawSkyAndStadiumBowl();
+    drawPitch3D();
+    drawFielders3D();
+    drawStumps3D(PITCH_LEN, false);
+    drawBowler3D();
+    drawBall3D();
+    if (phase !== 'flight') {
+      drawBatterAndBat3D();
+      drawStumps3D(-0.35, stumps.broken);
     } else {
-      drawStadiumBackground();
-      drawPitch();
-      drawStumps(0.06, false);
-      drawBowler();
-      drawBall();
-      drawBatterAndBat();
-      drawStumps(1.02, stumps.broken);
+      drawStumps3D(-0.35, stumps.broken);
+      drawBatterAndBat3D();
     }
-
-    drawParticles();
+    drawParticles3D();
+    drawWagonWheelMini();
+    drawSwipeOverlay();
 
     if (flashAlpha > 0) {
       ctx.fillStyle = flashColor;

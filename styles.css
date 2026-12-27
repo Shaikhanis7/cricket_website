@@ -6,7 +6,7 @@
   --pitch-clay: #d9bf8e;
   --pitch-edge: #b79661;
   --chalk: #f5f5f0;
-  --scoreboard-bg: rgba(12, 22, 16, 0.9);
+  --scoreboard-bg: rgba(10, 20, 14, 0.88);
   --scoreboard-border: rgba(245, 245, 240, 0.16);
   --accent-gold: #f0b429;
   --accent-red: #d63638;
@@ -34,8 +34,9 @@ body {
   color: var(--text-main);
   font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
-  touch-action: manipulation;
+  touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
 }
 
 .app-shell {
@@ -50,7 +51,8 @@ body {
   display: block;
   width: 100%;
   height: 100%;
-  cursor: pointer;
+  cursor: crosshair;
+  touch-action: none;
 }
 
 .hidden {
@@ -60,13 +62,13 @@ body {
 /* Broadcast HUD */
 .hud {
   position: absolute;
-  top: 14px;
-  left: 16px;
-  right: 16px;
+  top: 12px;
+  left: 14px;
+  right: 14px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   pointer-events: none;
   z-index: 10;
 }
@@ -75,12 +77,12 @@ body {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 8px 18px;
+  padding: 8px 16px;
   background: var(--scoreboard-bg);
   border: 1px solid var(--scoreboard-border);
   border-radius: 10px;
   backdrop-filter: blur(8px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
 }
 
 .score-block {
@@ -90,7 +92,7 @@ body {
 }
 
 .score-block .label {
-  font-size: 0.65rem;
+  font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.1em;
   color: var(--text-muted);
@@ -99,25 +101,25 @@ body {
 
 .score-block .value {
   font-family: var(--font-display);
-  font-size: 1.55rem;
+  font-size: 1.5rem;
   font-weight: 800;
   letter-spacing: 0.02em;
   color: var(--text-main);
 }
 
 .score-main .value {
-  font-size: 1.95rem;
+  font-size: 1.9rem;
   color: var(--accent-gold);
 }
 
 .mode-tag {
-  font-size: 1.15rem !important;
+  font-size: 1.12rem !important;
   color: #e2ede6 !important;
 }
 
 .divider {
   width: 1px;
-  height: 28px;
+  height: 26px;
   background: rgba(245, 245, 240, 0.16);
 }
 
@@ -160,7 +162,7 @@ body {
 }
 
 .ball-chip.four {
-  background: #1d4ed8;
+  background: #2563eb;
   color: #fff;
 }
 
@@ -201,13 +203,13 @@ body {
 /* Bowler Ball Type Indicator */
 .ball-info {
   position: absolute;
-  top: 76px;
-  left: 16px;
+  top: 72px;
+  left: 14px;
   display: inline-flex;
   align-items: center;
   gap: 10px;
   padding: 5px 12px;
-  background: rgba(12, 22, 16, 0.78);
+  background: rgba(10, 20, 14, 0.8);
   border: 1px solid var(--scoreboard-border);
   border-radius: 999px;
   font-family: var(--font-display);
@@ -227,10 +229,69 @@ body {
   font-weight: 600;
 }
 
+/* Loft Toggle + Swipe Indicator */
+.power-toggle-wrap {
+  position: absolute;
+  top: 60px;
+  right: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  z-index: 10;
+}
+
+.loft-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 245, 240, 0.22);
+  background: rgba(10, 20, 14, 0.84);
+  color: var(--text-main);
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.loft-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.loft-toggle.active {
+  background: rgba(240, 180, 41, 0.22);
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.loft-toggle.active .loft-dot {
+  background: var(--accent-gold);
+  box-shadow: 0 0 8px var(--accent-gold);
+}
+
+.shot-hint-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(10, 20, 14, 0.65);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
 /* Shot Result Callout */
 .call-banner {
   position: absolute;
-  top: 22%;
+  top: 21%;
   left: 50%;
   transform: translate(-50%, -50%);
   display: flex;
@@ -243,11 +304,11 @@ body {
 
 .call-main {
   font-family: var(--font-display);
-  font-size: clamp(2.8rem, 7vw, 4.8rem);
+  font-size: clamp(2.8rem, 7vw, 4.9rem);
   font-weight: 800;
   letter-spacing: 0.04em;
   line-height: 0.95;
-  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.65);
+  text-shadow: 0 6px 26px rgba(0, 0, 0, 0.7);
   color: #fff;
 }
 
@@ -265,13 +326,15 @@ body {
 
 .call-sub {
   margin-top: 6px;
-  padding: 3px 12px;
+  padding: 4px 14px;
   border-radius: 999px;
-  background: rgba(10, 18, 13, 0.85);
-  font-size: 0.78rem;
+  background: rgba(10, 18, 13, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.76rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   color: var(--text-main);
+  white-space: nowrap;
 }
 
 @keyframes callPop {
@@ -285,16 +348,28 @@ body {
   }
 }
 
-/* Bottom Shot Controls */
+/* Bottom Full Shot Dock */
 .shot-controls {
   position: absolute;
-  bottom: 18px;
+  bottom: 12px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
+  max-width: calc(100% - 16px);
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(8, 18, 12, 0.72);
+  border: 1px solid rgba(245, 245, 240, 0.12);
+  backdrop-filter: blur(8px);
+  overflow-x: auto;
+  scrollbar-width: none;
   z-index: 10;
+}
+
+.shot-controls::-webkit-scrollbar {
+  display: none;
 }
 
 .shot-btn {
@@ -302,25 +377,25 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-width: 96px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  border: 1px solid rgba(245, 245, 240, 0.22);
-  background: rgba(12, 24, 17, 0.84);
+  flex: 0 0 auto;
+  min-width: 72px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid rgba(245, 245, 240, 0.18);
+  background: rgba(14, 28, 20, 0.86);
   color: var(--text-main);
   cursor: pointer;
-  backdrop-filter: blur(8px);
-  transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+  transition: transform 0.1s ease, background 0.14s ease, border-color 0.14s ease;
 }
 
 .shot-btn:hover {
-  background: rgba(25, 48, 34, 0.94);
-  border-color: rgba(245, 245, 240, 0.4);
+  background: rgba(25, 48, 34, 0.96);
+  border-color: rgba(245, 245, 240, 0.42);
 }
 
 .shot-btn:active,
 .shot-btn.pressed {
-  transform: scale(0.94);
+  transform: scale(0.92);
   background: var(--accent-gold);
   color: #141a14;
   border-color: var(--accent-gold);
@@ -332,23 +407,32 @@ body {
 }
 
 .shot-btn-primary {
-  min-width: 118px;
-  border-color: rgba(240, 180, 41, 0.55);
+  min-width: 82px;
+  border-color: rgba(240, 180, 41, 0.6);
+}
+
+.shot-btn-accent {
+  border-color: rgba(251, 146, 60, 0.5);
+}
+
+.shot-btn-def {
+  border-color: rgba(148, 163, 184, 0.4);
 }
 
 .shot-key {
-  font-size: 0.65rem;
+  font-size: 0.6rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   color: var(--text-muted);
-  margin-bottom: 2px;
+  margin-bottom: 1px;
 }
 
 .shot-name {
   font-family: var(--font-display);
-  font-size: 1.15rem;
+  font-size: 0.96rem;
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
 /* Overlays */
@@ -359,19 +443,19 @@ body {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: radial-gradient(circle at center, rgba(11, 36, 22, 0.55), rgba(6, 18, 11, 0.84));
-  backdrop-filter: blur(6px);
+  background: radial-gradient(circle at center, rgba(11, 36, 22, 0.48), rgba(6, 18, 11, 0.84));
+  backdrop-filter: blur(5px);
   z-index: 20;
 }
 
 .overlay-card {
   width: 100%;
-  max-width: 460px;
-  padding: 32px 28px;
-  background: linear-gradient(165deg, rgba(17, 36, 25, 0.96), rgba(10, 22, 15, 0.97));
+  max-width: 470px;
+  padding: 30px 26px;
+  background: linear-gradient(165deg, rgba(16, 35, 24, 0.96), rgba(9, 21, 14, 0.97));
   border: 1px solid rgba(245, 245, 240, 0.16);
   border-radius: 18px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.58);
   text-align: center;
 }
 
@@ -379,9 +463,9 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 68px;
-  height: 68px;
-  margin-bottom: 14px;
+  width: 66px;
+  height: 66px;
+  margin-bottom: 12px;
   border-radius: 16px;
   background: rgba(240, 180, 41, 0.12);
   border: 1px solid rgba(240, 180, 41, 0.28);
@@ -389,7 +473,7 @@ body {
 
 .start-card h1 {
   font-family: var(--font-display);
-  font-size: clamp(2.4rem, 6vw, 3.2rem);
+  font-size: clamp(2.3rem, 6vw, 3.1rem);
   font-weight: 800;
   letter-spacing: 0.05em;
   line-height: 1;
@@ -397,10 +481,10 @@ body {
 }
 
 .subtitle {
-  margin: 10px auto 22px;
-  max-width: 340px;
-  font-size: 0.94rem;
-  line-height: 1.48;
+  margin: 10px auto 20px;
+  max-width: 360px;
+  font-size: 0.92rem;
+  line-height: 1.46;
   color: var(--text-muted);
 }
 
@@ -408,7 +492,7 @@ body {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  margin-bottom: 22px;
+  margin-bottom: 20px;
 }
 
 .mode-btn {
@@ -416,24 +500,24 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 12px 8px;
+  padding: 11px 8px;
   border-radius: 12px;
   border: 1px solid rgba(245, 245, 240, 0.15);
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-main);
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .mode-btn strong {
   font-family: var(--font-display);
-  font-size: 1.18rem;
+  font-size: 1.16rem;
   font-weight: 700;
   letter-spacing: 0.03em;
 }
 
 .mode-btn span {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   color: var(--text-muted);
 }
 
@@ -487,7 +571,6 @@ body {
   font-weight: 700;
   letter-spacing: 0.06em;
   cursor: pointer;
-  transition: background 0.15s ease;
 }
 
 .secondary-btn:hover {
@@ -498,9 +581,9 @@ body {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px 14px;
-  margin-top: 20px;
-  font-size: 0.76rem;
+  gap: 6px 12px;
+  margin-top: 18px;
+  font-size: 0.72rem;
   color: var(--text-muted);
 }
 
@@ -511,7 +594,7 @@ body {
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.18);
   font-family: var(--font-ui);
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 600;
   color: var(--text-main);
 }
@@ -575,50 +658,53 @@ body {
   gap: 10px;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .hud {
-    top: 10px;
-    left: 10px;
-    right: 10px;
-    flex-wrap: wrap;
+    top: 8px;
+    left: 8px;
+    right: 8px;
   }
 
   .scoreboard {
     gap: 10px;
-    padding: 6px 12px;
+    padding: 6px 11px;
   }
 
   .score-block .value {
-    font-size: 1.3rem;
+    font-size: 1.25rem;
   }
 
   .score-main .value {
-    font-size: 1.65rem;
+    font-size: 1.55rem;
   }
 
-  .hide-xs {
-    display: none;
-  }
-
-  .delivery-tracker {
+  .hide-xs,
+  .delivery-tracker,
+  .shot-hint-badge {
     display: none;
   }
 
   .ball-info {
-    top: 66px;
-    left: 10px;
+    top: 62px;
+    left: 8px;
+    font-size: 0.85rem;
+  }
+
+  .power-toggle-wrap {
+    top: 56px;
+    right: 8px;
   }
 
   .shot-controls {
-    width: calc(100% - 20px);
-    bottom: 14px;
-    gap: 8px;
+    bottom: 8px;
+    width: calc(100% - 12px);
+    padding: 5px;
+    gap: 5px;
   }
 
   .shot-btn {
-    flex: 1;
-    min-width: 0;
-    padding: 10px 6px;
+    min-width: 64px;
+    padding: 6px 7px;
   }
 
   .overlay-card {

@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Crease Master — Cricket Bat &amp; Ball Game</title>
+  <title>Crease Master 3D — Cricket Bat &amp; Ball Game</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23c92a2a' stroke='%237f1d1d' stroke-width='2'/%3E%3Cpath d='M9 9 Q16 16 23 23' stroke='%23f8fafc' stroke-width='2' stroke-dasharray='3 2' fill='none'/%3E%3C/svg%3E" />
-  <meta name="description" content="Play Crease Master, a fast-paced browser cricket bat-and-ball game. Time your drives, pulls, and lofted sixes against swing, spin, and pace bowlers." />
+  <meta name="description" content="Play Crease Master 3D, a fast-paced 3D cricket bat-and-ball game with swipe controls, cover drives, pulls, cuts, sweeps, helicopter shots, and scoops." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -13,8 +13,8 @@
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- Full-viewport Canvas -->
-    <canvas id="gameCanvas" aria-label="Crease Master cricket pitch"></canvas>
+    <!-- Full-viewport 3D Perspective Canvas -->
+    <canvas id="gameCanvas" aria-label="Crease Master 3D cricket stadium"></canvas>
 
     <!-- Broadcast HUD Overlay (visible during play) -->
     <header id="hud" class="hud hidden" aria-live="polite">
@@ -69,25 +69,58 @@
       <span id="ballSpeedLabel" class="ball-speed">138 km/h</span>
     </div>
 
-    <!-- Shot Result Banner -->
-    <div id="callBanner" class="call-banner hidden" aria-live="assertive">
-      <span id="callMain" class="call-main">SIX!</span>
-      <span id="callSub" class="call-sub">PERFECT TIMING</span>
+    <!-- Shot Power / Mode Toggle -->
+    <div id="powerToggleWrap" class="power-toggle-wrap hidden">
+      <button id="loftToggleBtn" class="loft-toggle" type="button" aria-pressed="false">
+        <span class="loft-dot"></span>
+        <span>LOFT (SHIFT)</span>
+      </button>
+      <span id="shotHintBadge" class="shot-hint-badge">SWIPE ANY DIRECTION</span>
     </div>
 
-    <!-- Mobile / On-Screen Shot Controls -->
-    <div id="shotControls" class="shot-controls hidden">
-      <button id="btnPull" class="shot-btn" type="button" data-shot="left">
-        <span class="shot-key">A / ←</span>
-        <span class="shot-name">ON SIDE</span>
+    <!-- Shot Result Callout -->
+    <div id="callBanner" class="call-banner hidden" aria-live="assertive">
+      <span id="callMain" class="call-main">SIX!</span>
+      <span id="callSub" class="call-sub">HELICOPTER · PERFECT TIMING</span>
+    </div>
+
+    <!-- Full Shot Arsenal Dock (click/tap OR swipe!) -->
+    <div id="shotControls" class="shot-controls hidden" role="group" aria-label="Cricket shots">
+      <button class="shot-btn" type="button" data-shot="sweep" title="Sweep (Swipe ↙ or Key 1)">
+        <span class="shot-key">↙ · 1</span>
+        <span class="shot-name">SWEEP</span>
       </button>
-      <button id="btnDrive" class="shot-btn shot-btn-primary" type="button" data-shot="center">
-        <span class="shot-key">SPACE</span>
+      <button class="shot-btn" type="button" data-shot="pull" title="Pull / Hook (Swipe ← or Key A)">
+        <span class="shot-key">← · A</span>
+        <span class="shot-name">PULL</span>
+      </button>
+      <button class="shot-btn" type="button" data-shot="ondrive" title="On Drive (Swipe ↖ or Key Q)">
+        <span class="shot-key">↖ · Q</span>
+        <span class="shot-name">ON DRIVE</span>
+      </button>
+      <button class="shot-btn shot-btn-primary" type="button" data-shot="straight" title="Straight Drive (Swipe ↑ or Space)">
+        <span class="shot-key">↑ · SPC</span>
         <span class="shot-name">STRAIGHT</span>
       </button>
-      <button id="btnCover" class="shot-btn" type="button" data-shot="right">
-        <span class="shot-key">D / →</span>
-        <span class="shot-name">OFF SIDE</span>
+      <button class="shot-btn" type="button" data-shot="cover" title="Cover Drive (Swipe ↗ or Key E)">
+        <span class="shot-key">↗ · E</span>
+        <span class="shot-name">COVER</span>
+      </button>
+      <button class="shot-btn" type="button" data-shot="cut" title="Cut Shot (Swipe → or Key D)">
+        <span class="shot-key">→ · D</span>
+        <span class="shot-name">CUT</span>
+      </button>
+      <button class="shot-btn shot-btn-accent" type="button" data-shot="helicopter" title="Helicopter Shot (Swipe ↘ or Key H)">
+        <span class="shot-key">↘ · H</span>
+        <span class="shot-name">HELICOPTER</span>
+      </button>
+      <button class="shot-btn" type="button" data-shot="scoop" title="Dilscoop / Ramp (Swipe ↓ or Key S)">
+        <span class="shot-key">↓ · S</span>
+        <span class="shot-name">SCOOP</span>
+      </button>
+      <button class="shot-btn shot-btn-def" type="button" data-shot="defend" title="Defensive Block (Key B)">
+        <span class="shot-key">B</span>
+        <span class="shot-name">DEFEND</span>
       </button>
     </div>
 
@@ -102,8 +135,8 @@
             <path d="M30 14 Q34 18 38 22" stroke="#f8fafc" stroke-width="1.2" stroke-dasharray="2 2" />
           </svg>
         </div>
-        <h1>CREASE MASTER</h1>
-        <p class="subtitle">Read the pitch marker, pick your side, and time the willow through the gaps.</p>
+        <h1>CREASE MASTER 3D</h1>
+        <p class="subtitle">Swipe in any direction to unleash drives, pulls, cuts, sweeps, helicopter shots, and scoops.</p>
 
         <div class="mode-selector" role="group" aria-label="Select match format">
           <button class="mode-btn active" type="button" data-mode="blitz">
@@ -123,10 +156,14 @@
         <button id="playBtn" class="cta-btn" type="button">PLAY MATCH</button>
 
         <div class="controls-hint">
-          <span><kbd>Click</kbd> / <kbd>Space</kbd> Straight</span>
-          <span><kbd>A</kbd> / <kbd>←</kbd> On Side</span>
-          <span><kbd>D</kbd> / <kbd>→</kbd> Off Side</span>
-          <span><kbd>W</kbd> / <kbd>Shift</kbd> Lofted</span>
+          <span><kbd>Swipe</kbd> 8-Way Shots</span>
+          <span><kbd>↑</kbd> Straight</span>
+          <span><kbd>↗</kbd> Cover</span>
+          <span><kbd>→</kbd> Cut</span>
+          <span><kbd>←</kbd> Pull</span>
+          <span><kbd>↙</kbd> Sweep</span>
+          <span><kbd>↘</kbd> Helicopter</span>
+          <span><kbd>↓</kbd> Scoop</span>
         </div>
       </div>
     </main>
