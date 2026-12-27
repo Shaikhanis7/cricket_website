@@ -541,18 +541,24 @@ body {
 }
 
 .role-selector,
-.mode-selector {
+.mode-selector,
+.diff-selector {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
 
 .mode-selector {
+  margin-bottom: 6px;
+}
+
+.diff-selector {
   margin-bottom: 18px;
 }
 
 .role-btn,
-.mode-btn {
+.mode-btn,
+.diff-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -565,12 +571,17 @@ body {
   cursor: pointer;
 }
 
+.diff-btn {
+  padding: 8px 6px;
+}
+
 .role-btn strong,
-.mode-btn strong {
+.mode-btn strong,
+.diff-btn strong {
   font-family: var(--font-display);
-  font-size: 1.15rem;
+  font-size: 1.08rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
 }
 
 .role-btn span,
@@ -580,13 +591,15 @@ body {
 }
 
 .role-btn.active,
-.mode-btn.active {
+.mode-btn.active,
+.diff-btn.active {
   background: rgba(240, 180, 41, 0.18);
   border-color: var(--accent-gold);
 }
 
 .role-btn.active strong,
-.mode-btn.active strong {
+.mode-btn.active strong,
+.diff-btn.active strong {
   color: var(--accent-gold);
 }
 

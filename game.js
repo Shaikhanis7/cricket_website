@@ -92,12 +92,74 @@
   const switchRoleBtn = document.getElementById('switchRoleBtn');
   const restartBtn = document.getElementById('restartBtn');
 
+  const bowlGoodZone = document.getElementById('bowlGoodZone');
+  const bowlPerfectLine = document.getElementById('bowlPerfectLine');
+  const diffButtons = Array.from(document.querySelectorAll('.diff-btn'));
+
   // ---------- Game Config ----------
   const MODES = {
     one: { label: '1 OVER', maxBalls: 6, maxWickets: 2 },
     blitz: { label: '2 OVERS', maxBalls: 12, maxWickets: 3 },
     classic: { label: '5 OVERS', maxBalls: 30, maxWickets: 5 },
   };
+
+  // WCC / Real Cricket-style Difficulty Scaling
+  const DIFFICULTY = {
+    easy: {
+      label: 'EASY',
+      perfectWidth: 14, // % of meter width
+      goodWidth: 38,
+      needleSpeed: 112,
+      batTimingMult: 1.0,
+      batEdgeCaughtChance: 0.24,
+      batLoftMistimeCatch: 0.22,
+      aiSpeedBonus: 0,
+      aiSwingMult: 0.9,
+      aiToughProb: 0.35,
+      aiMissBase: 0.24,
+      aiQBoost: -0.06,
+      aiAggroBoost: 0.05,
+    },
+    medium: {
+      label: 'MEDIUM',
+      perfectWidth: 9, // tight WCC-style green line!
+      goodWidth: 28,
+      needleSpeed: 152,
+      batTimingMult: 0.68,
+      batEdgeCaughtChance: 0.42,
+      batLoftMistimeCatch: 0.44,
+      aiSpeedBonus: 6,
+      aiSwingMult: 1.25,
+      aiToughProb: 0.68,
+      aiMissBase: 0.12,
+      aiQBoost: 0.18,
+      aiAggroBoost: 0.24,
+    },
+    hard: {
+      label: 'HARD',
+      perfectWidth: 5.5, // razor-thin RC Pro perfect line!
+      goodWidth: 20,
+      needleSpeed: 198,
+      batTimingMult: 0.46,
+      batEdgeCaughtChance: 0.62,
+      batLoftMistimeCatch: 0.65,
+      aiSpeedBonus: 12,
+      aiSwingMult: 1.55,
+      aiToughProb: 0.88,
+      aiMissBase: 0.04,
+      aiQBoost: 0.36,
+      aiAggroBoost: 0.38,
+    },
+  };
+
+  let selectedDiff = 'medium';
+
+  function applyDifficultyMeter() {
+    const d = DIFFICULTY[selectedDiff] || DIFFICULTY.medium;
+    if (bowlPerfectLine) bowlPerfectLine.style.width = `${d.perfectWidth}%`;
+    if (bowlGoodZone) bowlGoodZone.style.width = `${d.goodWidth}%`;
+    bowlAim.needleSpeed = d.needleSpeed;
+  }
 
   // World constants in meters (+X off-side/right, +Y up, +Z down pitch toward bowler)
   const PITCH_LEN = 20.12;
@@ -586,33 +648,36 @@
 
     fielders.forEach((f) => { f.x = f.homeX; f.z = f.homeZ; });
 
+    const d = DIFFICULTY[selectedDiff] || DIFFICULTY.medium;
+    applyDifficultyMeter();
+
     if (activeRole === 'bat') {
-      // RC-Style Adaptive AI Bowler: reads player's scoring rate & attacks with yorkers/bouncers/cutters/spin
+      // RC-Style Adaptive AI Bowler scaled by Easy / Medium / Hard
       const rr = ballsFaced > 0 ? (score / ballsFaced) * 6 : 0;
       const toughPool = [3, 4, 8, 7, 1, 2]; // yorker, bouncer, cutter, googly, swingers
       const normalPool = [0, 1, 2, 5, 6, 3, 4];
-      const useTough = rr >= 10 || (overHistory.slice(-2).some((b) => b === 4 || b === 6));
+      const useTough = Math.random() < d.aiToughProb || rr >= 9 || overHistory.slice(-2).some((b) => b === 4 || b === 6);
       const pool = useTough ? toughPool : normalPool;
       const pick = pool[Math.floor(Math.random() * pool.length)];
       currentDelivery = DELIVERIES[pick];
       currentSpeedKmh = Math.round(
-        currentDelivery.speedMin +
-        (useTough ? 0.55 : 0.2) * (currentDelivery.speedMax - currentDelivery.speedMin) +
-        Math.random() * (currentDelivery.speedMax - currentDelivery.speedMin) * 0.45
+        currentDelivery.speedMin + d.aiSpeedBonus +
+        (useTough ? 0.58 : 0.22) * (currentDelivery.speedMax - currentDelivery.speedMin) +
+        Math.random() * (currentDelivery.speedMax - currentDelivery.speedMin) * 0.42
       );
-      ballTypeLabel.textContent = currentDelivery.name;
+      ballTypeLabel.textContent = `${currentDelivery.name} · ${d.label}`;
       ballSpeedLabel.textContent = `${currentSpeedKmh} km/h`;
       ballInfo.classList.remove('hidden');
 
-      const targetX = (Math.random() - 0.5) * (useTough ? 0.62 : 0.92);
-      const bounceZ = currentDelivery.bounceZ + (Math.random() - 0.5) * (useTough ? 0.55 : 0.95);
-      const bounceX = targetX - currentDelivery.turn * 0.22;
+      const targetX = (Math.random() - 0.5) * (useTough ? 0.52 : 0.85);
+      const bounceZ = currentDelivery.bounceZ + (Math.random() - 0.5) * (useTough ? 0.42 : 0.85);
+      const bounceX = targetX - currentDelivery.turn * 0.22 * d.aiSwingMult;
 
       setupBallTrajectory(bounceX, Math.min(12.2, Math.max(1.1, bounceZ)), currentSpeedKmh);
       bowler.runProgress = 0;
       bowler.z = PITCH_LEN + 5.2;
       phase = 'runup';
-      phaseTimer = 0.72;
+      phaseTimer = selectedDiff === 'hard' ? 0.62 : 0.72;
     } else {
       // Bowling mode: wait for player to aim & trigger BOWL meter
       currentDelivery = DELIVERIES[selectedDelIdx] || DELIVERIES[0];
@@ -620,7 +685,7 @@
       bowlAim.needlePos = 0;
       bowlAim.needleDir = 1;
       ballInfo.classList.remove('hidden');
-      ballTypeLabel.textContent = currentDelivery.name;
+      ballTypeLabel.textContent = `${currentDelivery.name} · ${d.label}`;
       ballSpeedLabel.textContent = 'AIM PITCH';
       bowlAimHint.textContent = 'TAP PITCH TO AIM';
       bowlActionBtn.textContent = 'BOWL';
@@ -638,7 +703,7 @@
     ball.bounced = false;
     ball.bounceX = bounceX;
     ball.bounceZ = bounceZ;
-    const speedMps = 17.5 + ((speedKmh - 84) / 68) * 11.5;
+    const speedMps = 17.5 + ((speedKmh - 84) / 68) * 12.2;
     ball.vz = -speedMps;
     const tToBounce = (ball.bounceZ - ball.z) / ball.vz;
     ball.vx = (ball.bounceX - ball.x) / tToBounce;
@@ -647,35 +712,37 @@
 
   function handleBowlAction() {
     if (activeRole !== 'bowl' || screen !== 'playing') return;
+    const d = DIFFICULTY[selectedDiff] || DIFFICULTY.medium;
     ensureAudio();
     if (phase === 'aim') {
+      applyDifficultyMeter();
       phase = 'meter';
       bowlAim.needlePos = 0;
       bowlAim.needleDir = 1;
-      bowlAimHint.textContent = 'TAP GREEN FOR PERFECT';
+      bowlAimHint.textContent = 'HIT THE GREEN LINE!';
       bowlActionBtn.textContent = 'RELEASE';
     } else if (phase === 'meter') {
-      // Score accuracy: green sweet spot is 62..94
-      const n = bowlAim.needlePos;
-      if (n >= 62 && n <= 94) {
+      // Razor-thin WCC/RC-style centered green line around 50%
+      const distFromCenter = Math.abs(bowlAim.needlePos - 50);
+      if (distFromCenter <= d.perfectWidth * 0.5) {
         bowlAccuracy = 1.0;
         currentSpeedKmh = currentDelivery.speedMax;
-      } else if (n >= 32) {
-        bowlAccuracy = 0.72;
+      } else if (distFromCenter <= d.goodWidth * 0.5) {
+        bowlAccuracy = 0.66;
         currentSpeedKmh = Math.round((currentDelivery.speedMin + currentDelivery.speedMax) / 2);
       } else {
-        bowlAccuracy = 0.38;
-        currentSpeedKmh = Math.max(78, currentDelivery.speedMin - 10);
+        bowlAccuracy = 0.28;
+        currentSpeedKmh = Math.max(76, currentDelivery.speedMin - 12);
       }
-      // Small drift if not perfect accuracy
-      const drift = (1 - bowlAccuracy) * (Math.random() - 0.5) * 0.85;
+      // Larger drift if you miss the thin green line
+      const drift = (1 - bowlAccuracy) * (Math.random() - 0.5) * 1.15;
       setupBallTrajectory(bowlAim.x + drift, bowlAim.z, currentSpeedKmh);
       ballSpeedLabel.textContent = `${currentSpeedKmh} km/h`;
       bowlMeterWrap.classList.add('hidden');
       bowler.runProgress = 0;
       bowler.z = PITCH_LEN + 5.2;
       phase = 'runup';
-      phaseTimer = 0.65;
+      phaseTimer = 0.62;
     }
   }
 
@@ -703,19 +770,19 @@
     if (ball.aiChecked || batter.hasHitThisBall) return;
     ball.aiChecked = true;
 
+    const d = DIFFICULTY[selectedDiff] || DIFFICULTY.medium;
     const mode = MODES[selectedMode];
     const remBalls = Math.max(1, mode.maxBalls - ballsFaced);
     const needed = matchTarget !== null ? Math.max(0, matchTarget - score) : 0;
     const rrr = matchTarget !== null ? (needed / remBalls) * 6 : 9.0;
-    const aggressive = matchTarget !== null ? (rrr >= 10 || remBalls <= 4) : (ballsFaced >= 3);
+    const aggressive = matchTarget !== null ? (rrr >= 9.5 || remBalls <= 4) : (selectedDiff !== 'easy');
 
     const onStumps = Math.abs(ball.bounceX) <= 0.42;
-    const perfectPenalty = bowlAccuracy >= 0.95 ? 0.16 : 0;
-    const missChance = Math.max(0.08, Math.min(0.68,
-      0.10 + bowlAccuracy * 0.28 + perfectPenalty +
-      (onStumps ? 0.12 : -0.06) +
-      (currentDelivery.length === 'yorker' ? 0.12 : 0) +
-      (aggressive ? 0.06 : -0.04)
+    const perfectBonus = bowlAccuracy >= 0.99 ? 0.20 : 0;
+    const missChance = Math.max(0.03, Math.min(0.62,
+      d.aiMissBase + bowlAccuracy * 0.22 + perfectBonus +
+      (onStumps ? 0.10 : -0.06) +
+      (currentDelivery.length === 'yorker' ? 0.10 : 0)
     ));
 
     const shotPool = currentDelivery.length === 'short'
@@ -728,7 +795,7 @@
     batter.swinging = true;
     batter.swingTime = 0;
     batter.shotKey = chosen;
-    batter.loft = aggressive && Math.random() < 0.72;
+    batter.loft = aggressive && Math.random() < (selectedDiff === 'hard' ? 0.82 : 0.65);
     batter.targetShiftX = -SHOTS[chosen].shiftX;
     sfxSwing();
 
@@ -736,31 +803,35 @@
       return;
     }
 
-    // Tough RC-style AI: punishes bad deliveries and fights hard when RRR is high!
-    const pressureBoost = aggressive ? 0.22 : 0.05;
-    const qRoll = Math.random() + (1 - bowlAccuracy) * 0.46 + pressureBoost;
+    // Punishes missed-line balls hard on Medium / Hard!
+    const pressureBoost = aggressive ? d.aiAggroBoost : 0.06;
+    const qRoll = Math.random() + (1 - bowlAccuracy) * 0.52 + pressureBoost + d.aiQBoost;
     let forcedQuality = 'edge';
-    if (qRoll > 1.02) forcedQuality = 'perfect';
-    else if (qRoll > 0.56) forcedQuality = 'good';
+    if (qRoll > 0.96) forcedQuality = 'perfect';
+    else if (qRoll > 0.52) forcedQuality = 'good';
     evaluateContact(true, forcedQuality);
   }
 
   function evaluateContact(isAI = false, forcedQuality = null) {
+    const d = DIFFICULTY[selectedDiff] || DIFFICULTY.medium;
     const shot = SHOTS[batter.shotKey] || SHOTS.straight;
     const idealZ = 0.85;
     const distZ = ball.z - idealZ;
     const timeErr = Math.abs(distZ / (Math.abs(ball.vz) || 20));
-    if (!isAI && timeErr > 0.30) return;
+    if (!isAI && timeErr > 0.26 * (0.75 + d.batTimingMult * 0.25)) return;
 
     batter.hasHitThisBall = true;
-    const lengthBonus = shot.idealLengths.includes(currentDelivery.length) ? 1.0 : 0.78;
+    const lengthBonus = shot.idealLengths.includes(currentDelivery.length) ? 1.0 : 0.72;
     const isDefend = batter.shotKey === 'defend';
 
     let timingQuality = forcedQuality || 'edge';
     let timingText = isAI ? 'AI SHOT' : (distZ > 0 ? 'EARLY' : 'LATE');
     if (!forcedQuality) {
-      if (timeErr <= shot.timingWin * 0.58) { timingQuality = 'perfect'; timingText = 'PERFECT'; }
-      else if (timeErr <= shot.timingWin * 1.18) { timingQuality = 'good'; timingText = 'GOOD'; }
+      // Narrow WCC/RC-style perfect timing window scaled by Easy / Medium / Hard!
+      const perfectWin = shot.timingWin * 0.42 * d.batTimingMult;
+      const goodWin = shot.timingWin * 0.96 * d.batTimingMult;
+      if (timeErr <= perfectWin) { timingQuality = 'perfect'; timingText = 'PERFECT'; }
+      else if (timeErr <= goodWin) { timingQuality = 'good'; timingText = 'GOOD'; }
     }
 
     const azDeg = shot.azDeg + (Math.random() - 0.5) * shot.azSpread;
@@ -790,7 +861,8 @@
       spawnParticles3D(ball.x, ball.y, ball.z, isSix ? 36 : 20, isSix ? '#facc15' : '#93c5fd', 8.0);
     } else if (timingQuality === 'good') {
       const r = Math.random();
-      if ((useLoft || isAI) && r < 0.22 && (lengthBonus < 1.0 || isAI)) { caught = true; speedOut = 18.5; crowdExcite = 0.9; }
+      const catchRisk = isAI ? 0.18 : d.batLoftMistimeCatch;
+      if ((useLoft && lengthBonus < 1.0) && r < catchRisk) { caught = true; speedOut = 18.5; crowdExcite = 0.9; }
       else if (r < 0.40 * lengthBonus) { outcome = 4; isFour = true; speedOut = 26.5; crowdExcite = 0.65; }
       else if (r < 0.76) { outcome = 2; speedOut = 19.5; }
       else { outcome = 1; speedOut = 13.5; }
@@ -799,8 +871,9 @@
       spawnParticles3D(ball.x, ball.y, ball.z, 12, '#fef08a', 4.5);
     } else {
       const r = Math.random();
-      if (r < (isAI ? 0.42 : 0.24)) { caught = true; speedOut = 14.5; crowdExcite = 0.95; }
-      else if (r < 0.62) { outcome = 1; speedOut = 12.0; }
+      const edgeCatch = isAI ? 0.36 : d.batEdgeCaughtChance;
+      if (r < edgeCatch) { caught = true; speedOut = 14.5; crowdExcite = 0.95; }
+      else if (r < edgeCatch + 0.28) { outcome = 1; speedOut = 12.0; }
       else { outcome = 0; speedOut = 8.0; }
       sfxBatHit('edge');
       spawnParticles3D(ball.x, ball.y, ball.z, 6, '#f8fafc', 3.0);
@@ -1060,6 +1133,13 @@
     modeButtons.forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     selectedMode = btn.dataset.mode;
+  }));
+
+  diffButtons.forEach((btn) => btn.addEventListener('click', () => {
+    diffButtons.forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedDiff = btn.dataset.diff;
+    applyDifficultyMeter();
   }));
 
   playBtn.addEventListener('click', () => { ensureAudio(); openToss(); });

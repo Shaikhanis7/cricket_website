@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -95,9 +95,9 @@
     <!-- Bowling Speed & Release Meter (visible while bowling) -->
     <div id="bowlMeterWrap" class="bowl-meter-wrap hidden">
       <div class="bowl-meter-track">
-        <div class="bowl-zone-red"></div>
-        <div class="bowl-zone-gold"></div>
-        <div class="bowl-zone-green"></div>
+        <div class="bowl-meter-bg"></div>
+        <div id="bowlGoodZone" class="bowl-good-zone"></div>
+        <div id="bowlPerfectLine" class="bowl-perfect-line"></div>
         <div id="bowlNeedle" class="bowl-needle"></div>
       </div>
       <div class="bowl-meter-meta">
@@ -228,6 +228,6 @@
     </section>
   </div>
 
-  <script src="game.js?v=6"></script>
+  <script src="game.js?v=7"></script>
 </body>
 </html>
