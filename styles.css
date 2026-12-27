@@ -345,27 +345,37 @@ body {
 
 .bowl-meter-track {
   position: relative;
-  height: 14px;
+  height: 15px;
   border-radius: 999px;
   overflow: hidden;
-  display: flex;
-  background: rgba(255, 255, 255, 0.12);
+  background: linear-gradient(90deg, #991b1b 0%, #dc2626 22%, #ef4444 50%, #dc2626 78%, #991b1b 100%);
   margin-bottom: 8px;
 }
 
-.bowl-zone-red {
+.bowl-meter-bg {
+  position: absolute;
+  inset: 0;
+}
+
+.bowl-good-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
   width: 28%;
-  background: linear-gradient(90deg, #991b1b, #ef4444);
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #ca8a04, #facc15, #ca8a04);
 }
 
-.bowl-zone-gold {
-  width: 34%;
-  background: linear-gradient(90deg, #d97706, #facc15);
-}
-
-.bowl-zone-green {
-  width: 38%;
-  background: linear-gradient(90deg, #16a34a, #22c55e, #facc15);
+.bowl-perfect-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 9%;
+  transform: translateX(-50%);
+  background: #22c55e;
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.95);
 }
 
 .bowl-needle {

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -94,10 +94,10 @@
 
     <!-- Bowling Speed & Release Meter (visible while bowling) -->
     <div id="bowlMeterWrap" class="bowl-meter-wrap hidden">
-      <div class="bowl-meter-track">
-        <div class="bowl-meter-bg"></div>
-        <div id="bowlGoodZone" class="bowl-good-zone"></div>
-        <div id="bowlPerfectLine" class="bowl-perfect-line"></div>
+      <div class="bowl-meter-track" style="position:relative;height:15px;border-radius:999px;overflow:hidden;background:linear-gradient(90deg,#991b1b,#ef4444,#991b1b);margin-bottom:8px;">
+        <div class="bowl-meter-bg" style="position:absolute;inset:0;"></div>
+        <div id="bowlGoodZone" class="bowl-good-zone" style="position:absolute;top:0;bottom:0;left:50%;width:28%;transform:translateX(-50%);background:linear-gradient(90deg,#ca8a04,#facc15,#ca8a04);"></div>
+        <div id="bowlPerfectLine" class="bowl-perfect-line" style="position:absolute;top:0;bottom:0;left:50%;width:9%;transform:translateX(-50%);background:#22c55e;box-shadow:0 0 12px rgba(34,197,94,0.95);"></div>
         <div id="bowlNeedle" class="bowl-needle"></div>
       </div>
       <div class="bowl-meter-meta">
@@ -167,6 +167,19 @@
           </button>
         </div>
 
+        <div class="section-label">GAME MODE</div>
+        <div class="diff-selector" role="group" aria-label="Select game mode">
+          <button class="diff-btn" type="button" data-diff="easy">
+            <strong>EASY</strong>
+          </button>
+          <button class="diff-btn active" type="button" data-diff="medium">
+            <strong>MEDIUM</strong>
+          </button>
+          <button class="diff-btn" type="button" data-diff="hard">
+            <strong>HARD</strong>
+          </button>
+        </div>
+
         <button id="playBtn" class="cta-btn" type="button">GO TO TOSS</button>
       </div>
     </main>
@@ -228,6 +241,6 @@
     </section>
   </div>
 
-  <script src="game.js?v=7"></script>
+  <script src="game.js?v=8"></script>
 </body>
 </html>
