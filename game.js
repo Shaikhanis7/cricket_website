@@ -5,6 +5,24 @@
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
 
+  // Cross-browser roundRect polyfill (prevents blank canvas on older mobile WebViews/Safari)
+  if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+    CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+      const radius = Math.max(0, Math.min(Array.isArray(r) ? r[0] : (r || 0), Math.abs(w) / 2, Math.abs(h) / 2));
+      this.moveTo(x + radius, y);
+      this.lineTo(x + w - radius, y);
+      this.quadraticCurveTo(x + w, y, x + w, y + radius);
+      this.lineTo(x + w, y + h - radius);
+      this.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+      this.lineTo(x + radius, y + h);
+      this.quadraticCurveTo(x, y + h, x, y + h - radius);
+      this.lineTo(x, y + radius);
+      this.quadraticCurveTo(x, y, x + radius, y);
+      this.closePath();
+      return this;
+    };
+  }
+
   const hud = document.getElementById('hud');
   const scoreValue = document.getElementById('scoreValue');
   const oversValue = document.getElementById('oversValue');
@@ -1979,11 +1997,15 @@
 
   // ---------- Main Loop ----------
   function loop(now) {
+    requestAnimationFrame(loop);
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
-    update(dt);
-    render();
-    requestAnimationFrame(loop);
+    try {
+      update(dt);
+      render();
+    } catch (err) {
+      console.error('Render frame error:', err);
+    }
   }
 
   requestAnimationFrame(loop);

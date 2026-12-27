@@ -674,15 +674,21 @@ body {
   }
 
   .shot-controls {
-    bottom: 8px;
-    width: calc(100% - 12px);
-    padding: 5px;
-    gap: 5px;
+    bottom: 58px;
+    width: calc(100% - 16px);
+    max-width: calc(100% - 16px);
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 16px;
+    padding: 6px;
+    gap: 6px;
   }
 
   .shot-btn {
-    min-width: 64px;
-    padding: 6px 7px;
+    flex: 0 0 auto;
+    min-width: 0;
+    padding: 6px 10px;
+    font-size: 0.78rem;
   }
 
   .overlay-card {
