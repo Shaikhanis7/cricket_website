@@ -3,7 +3,7 @@
 
   // ---------- DOM References ----------
   const canvas = document.getElementById('gameCanvas');
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d');
 
   // Cross-browser roundRect polyfill (prevents blank canvas on older mobile WebViews/Safari)
   if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
@@ -1244,7 +1244,8 @@
     });
 
     const horizon = project3D(0, 0, activeRole === 'bowl' ? -120 : 120);
-    const hy = horizon ? horizon.y : height * 0.28;
+    const rawHy = horizon && Number.isFinite(horizon.y) ? horizon.y : height * 0.28;
+    const hy = Math.max(40, Math.min(height * 0.65, rawHy));
 
     // Warm golden stadium horizon glow
     const hGlow = ctx.createLinearGradient(0, hy - 95, 0, hy + 40);
@@ -1702,30 +1703,36 @@
   }
 
   function render() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#0b2416';
+    ctx.fillRect(0, 0, width, height);
+
     ctx.save();
     if (shakeTime > 0) ctx.translate((Math.random() - 0.5) * 2 * shakeMag, (Math.random() - 0.5) * 2 * shakeMag);
 
-    drawSkyAndStadiumBowl();
-    drawPitch3D();
-    drawFielders3D();
+    const safeCall = (fn) => { try { fn(); } catch (err) { console.error('Draw error:', err); } };
+    safeCall(drawSkyAndStadiumBowl);
+    safeCall(drawPitch3D);
+    safeCall(drawFielders3D);
 
     if (activeRole === 'bowl' && phase !== 'flight') {
-      drawBatterAndBat3D();
-      drawStumps3D(-0.35, stumps.broken);
-      drawBall3D();
-      drawStumps3D(PITCH_LEN, false);
-      drawBowler3D();
+      safeCall(drawBatterAndBat3D);
+      safeCall(() => drawStumps3D(-0.35, stumps.broken));
+      safeCall(drawBall3D);
+      safeCall(() => drawStumps3D(PITCH_LEN, false));
+      safeCall(drawBowler3D);
     } else {
-      drawStumps3D(PITCH_LEN, false);
-      drawBowler3D();
-      drawBall3D();
-      drawBatterAndBat3D();
-      drawStumps3D(-0.35, stumps.broken);
+      safeCall(() => drawStumps3D(PITCH_LEN, false));
+      safeCall(drawBowler3D);
+      safeCall(drawBall3D);
+      safeCall(drawBatterAndBat3D);
+      safeCall(() => drawStumps3D(-0.35, stumps.broken));
     }
 
-    drawParticles3D();
-    drawWagonWheelMini();
-    drawSwipeOverlay();
+    safeCall(drawParticles3D);
+    safeCall(drawWagonWheelMini);
+    safeCall(drawSwipeOverlay);
 
     if (flashAlpha > 0) {
       ctx.fillStyle = flashColor; ctx.globalAlpha = flashAlpha;
@@ -1736,14 +1743,10 @@
 
   function loop(now) {
     requestAnimationFrame(loop);
-    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    const dt = Math.min(Math.max(0, (now - lastTime) / 1000), 0.05);
     lastTime = now;
-    try {
-      update(dt);
-      render();
-    } catch (err) {
-      console.error('Render frame error:', err);
-    }
+    try { update(dt); } catch (err) { console.error('Update error:', err); }
+    try { render(); } catch (err) { console.error('Render error:', err); }
   }
   requestAnimationFrame(loop);
 })();
