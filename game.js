@@ -457,38 +457,66 @@
 
   let basis = getCameraBasis();
 
-  function project3D(wx, wy, wz) {
+  const NEAR_Z = 0.25;
+
+  function worldToCam(wx, wy, wz) {
     const dx = wx - cam.x;
     const dy = wy - cam.y;
     const dz = wz - cam.z;
-
-    const cz = dx * basis.fx + dy * basis.fy + dz * basis.fz;
-    if (cz <= 0.15) return null;
-
-    const cx = dx * basis.rx + dy * basis.ry + dz * basis.rz;
-    const cy = dx * basis.ux + dy * basis.uy + dz * basis.uz;
-
-    const scale = cam.fov / cz;
     return {
-      x: width * 0.5 + cx * scale,
-      y: height * 0.5 - cy * scale,
-      scale,
-      depth: cz,
+      x: dx * basis.rx + dy * basis.ry + dz * basis.rz,
+      y: dx * basis.ux + dy * basis.uy + dz * basis.uz,
+      z: dx * basis.fx + dy * basis.fy + dz * basis.fz,
     };
   }
 
-  function drawPoly3D(pts, fillStyle, strokeStyle = null, lineWidth = 1) {
-    ctx.beginPath();
-    let started = false;
-    for (let i = 0; i < pts.length; i++) {
-      const p = project3D(pts[i][0], pts[i][1], pts[i][2]);
-      if (!p) return false;
-      if (!started) {
-        ctx.moveTo(p.x, p.y);
-        started = true;
-      } else {
-        ctx.lineTo(p.x, p.y);
+  function camToScreen(c) {
+    const scale = cam.fov / Math.max(NEAR_Z, c.z);
+    return {
+      x: width * 0.5 + c.x * scale,
+      y: height * 0.5 - c.y * scale,
+      scale,
+      depth: c.z,
+    };
+  }
+
+  function project3D(wx, wy, wz) {
+    const c = worldToCam(wx, wy, wz);
+    if (c.z <= NEAR_Z) return null;
+    return camToScreen(c);
+  }
+
+  function clipPolyNear(camPts) {
+    const out = [];
+    const n = camPts.length;
+    for (let i = 0; i < n; i++) {
+      const curr = camPts[i];
+      const next = camPts[(i + 1) % n];
+      const currIn = curr.z >= NEAR_Z;
+      const nextIn = next.z >= NEAR_Z;
+      if (currIn && nextIn) {
+        out.push(next);
+      } else if (currIn && !nextIn) {
+        const t = (NEAR_Z - curr.z) / (next.z - curr.z);
+        out.push({ x: curr.x + (next.x - curr.x) * t, y: curr.y + (next.y - curr.y) * t, z: NEAR_Z });
+      } else if (!currIn && nextIn) {
+        const t = (NEAR_Z - curr.z) / (next.z - curr.z);
+        out.push({ x: curr.x + (next.x - curr.x) * t, y: curr.y + (next.y - curr.y) * t, z: NEAR_Z });
+        out.push(next);
       }
+    }
+    return out;
+  }
+
+  function drawPoly3D(pts, fillStyle, strokeStyle = null, lineWidth = 1) {
+    const camPts = pts.map((pt) => worldToCam(pt[0], pt[1], pt[2]));
+    const clipped = clipPolyNear(camPts);
+    if (clipped.length < 3) return false;
+    ctx.beginPath();
+    for (let i = 0; i < clipped.length; i++) {
+      const p = camToScreen(clipped[i]);
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
     }
     ctx.closePath();
     if (fillStyle) {
@@ -504,9 +532,18 @@
   }
 
   function drawLine3D(a, b, strokeStyle, lineWidth = 2) {
-    const p1 = project3D(a[0], a[1], a[2]);
-    const p2 = project3D(b[0], b[1], b[2]);
-    if (!p1 || !p2) return;
+    let c1 = worldToCam(a[0], a[1], a[2]);
+    let c2 = worldToCam(b[0], b[1], b[2]);
+    if (c1.z < NEAR_Z && c2.z < NEAR_Z) return;
+    if (c1.z < NEAR_Z) {
+      const t = (NEAR_Z - c1.z) / (c2.z - c1.z);
+      c1 = { x: c1.x + (c2.x - c1.x) * t, y: c1.y + (c2.y - c1.y) * t, z: NEAR_Z };
+    } else if (c2.z < NEAR_Z) {
+      const t = (NEAR_Z - c2.z) / (c1.z - c2.z);
+      c2 = { x: c2.x + (c1.x - c2.x) * t, y: c2.y + (c1.y - c2.y) * t, z: NEAR_Z };
+    }
+    const p1 = camToScreen(c1);
+    const p2 = camToScreen(c2);
     ctx.strokeStyle = strokeStyle;
     ctx.lineWidth = lineWidth;
     ctx.beginPath();
@@ -1422,17 +1459,28 @@
   }
 
   function drawPitch3D() {
+    // Rolled pitch border/apron for crisp contrast against the turf
+    drawPoly3D(
+      [
+        [-PITCH_HALF_W - 0.14, 0.015, -3.2],
+        [PITCH_HALF_W + 0.14, 0.015, -3.2],
+        [PITCH_HALF_W + 0.14, 0.015, PITCH_LEN + 2.8],
+        [-PITCH_HALF_W - 0.14, 0.015, PITCH_LEN + 2.8],
+      ],
+      '#9d7d47'
+    );
+
     // Main clay strip
     drawPoly3D(
       [
-        [-PITCH_HALF_W, 0.02, -1.6],
-        [PITCH_HALF_W, 0.02, -1.6],
-        [PITCH_HALF_W, 0.02, PITCH_LEN + 2.2],
-        [-PITCH_HALF_W, 0.02, PITCH_LEN + 2.2],
+        [-PITCH_HALF_W, 0.02, -3.0],
+        [PITCH_HALF_W, 0.02, -3.0],
+        [PITCH_HALF_W, 0.02, PITCH_LEN + 2.5],
+        [-PITCH_HALF_W, 0.02, PITCH_LEN + 2.5],
       ],
-      '#d5b986',
-      '#9c7d47',
-      1.5
+      '#e2c792',
+      '#8f6f3b',
+      1.8
     );
 
     // Subtle rough wear patches near bowler's landing area

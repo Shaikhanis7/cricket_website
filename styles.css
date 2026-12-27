@@ -291,7 +291,7 @@ body {
 /* Shot Result Callout */
 .call-banner {
   position: absolute;
-  top: 21%;
+  top: 15%;
   left: 50%;
   transform: translate(-50%, -50%);
   display: flex;
@@ -299,16 +299,16 @@ body {
   align-items: center;
   pointer-events: none;
   z-index: 12;
-  animation: callPop 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: callPop 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .call-main {
   font-family: var(--font-display);
-  font-size: clamp(2.8rem, 7vw, 4.9rem);
+  font-size: clamp(2.1rem, 5.5vw, 3.4rem);
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   line-height: 0.95;
-  text-shadow: 0 6px 26px rgba(0, 0, 0, 0.7);
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.72);
   color: #fff;
 }
 
@@ -325,12 +325,11 @@ body {
 }
 
 .call-sub {
-  margin-top: 6px;
-  padding: 4px 14px;
+  margin-top: 4px;
+  padding: 2px 11px;
   border-radius: 999px;
-  background: rgba(10, 18, 13, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  font-size: 0.76rem;
+  background: rgba(10, 18, 13, 0.84);
+  font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   color: var(--text-main);
@@ -348,7 +347,7 @@ body {
   }
 }
 
-/* Bottom Full Shot Dock */
+/* Bottom Sleek Shot Strip */
 .shot-controls {
   position: absolute;
   bottom: 12px;
@@ -356,13 +355,13 @@ body {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   max-width: calc(100% - 16px);
-  padding: 6px;
-  border-radius: 14px;
-  background: rgba(8, 18, 12, 0.72);
-  border: 1px solid rgba(245, 245, 240, 0.12);
-  backdrop-filter: blur(8px);
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(8, 18, 12, 0.68);
+  border: 1px solid rgba(245, 245, 240, 0.14);
+  backdrop-filter: blur(10px);
   overflow-x: auto;
   scrollbar-width: none;
   z-index: 10;
@@ -373,66 +372,45 @@ body {
 }
 
 .shot-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
   flex: 0 0 auto;
-  min-width: 72px;
-  padding: 7px 9px;
-  border-radius: 10px;
-  border: 1px solid rgba(245, 245, 240, 0.18);
-  background: rgba(14, 28, 20, 0.86);
-  color: var(--text-main);
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(248, 250, 248, 0.92);
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
   cursor: pointer;
-  transition: transform 0.1s ease, background 0.14s ease, border-color 0.14s ease;
+  transition: transform 0.1s ease, background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
 .shot-btn:hover {
-  background: rgba(25, 48, 34, 0.96);
-  border-color: rgba(245, 245, 240, 0.42);
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .shot-btn:active,
 .shot-btn.pressed {
-  transform: scale(0.92);
+  transform: scale(0.93);
   background: var(--accent-gold);
   color: #141a14;
   border-color: var(--accent-gold);
 }
 
-.shot-btn:active .shot-key,
-.shot-btn.pressed .shot-key {
-  color: #1f2a1f;
-}
-
 .shot-btn-primary {
-  min-width: 82px;
-  border-color: rgba(240, 180, 41, 0.6);
+  background: rgba(240, 180, 41, 0.2);
+  border-color: rgba(240, 180, 41, 0.55);
+  color: var(--accent-gold);
 }
 
 .shot-btn-accent {
-  border-color: rgba(251, 146, 60, 0.5);
+  border-color: rgba(251, 146, 60, 0.35);
 }
 
 .shot-btn-def {
-  border-color: rgba(148, 163, 184, 0.4);
-}
-
-.shot-key {
-  font-size: 0.6rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--text-muted);
-  margin-bottom: 1px;
-}
-
-.shot-name {
-  font-family: var(--font-display);
-  font-size: 0.96rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
+  color: #cbd5e1;
 }
 
 /* Overlays */

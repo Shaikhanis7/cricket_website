@@ -69,59 +69,31 @@
       <span id="ballSpeedLabel" class="ball-speed">138 km/h</span>
     </div>
 
-    <!-- Shot Power / Mode Toggle -->
+    <!-- Loft Toggle (compact) -->
     <div id="powerToggleWrap" class="power-toggle-wrap hidden">
-      <button id="loftToggleBtn" class="loft-toggle" type="button" aria-pressed="false">
+      <button id="loftToggleBtn" class="loft-toggle" type="button" aria-pressed="false" title="Toggle Lofted Shots (Shift)">
         <span class="loft-dot"></span>
-        <span>LOFT (SHIFT)</span>
+        <span>LOFT</span>
       </button>
-      <span id="shotHintBadge" class="shot-hint-badge">SWIPE ANY DIRECTION</span>
     </div>
 
     <!-- Shot Result Callout -->
     <div id="callBanner" class="call-banner hidden" aria-live="assertive">
       <span id="callMain" class="call-main">SIX!</span>
-      <span id="callSub" class="call-sub">HELICOPTER · PERFECT TIMING</span>
+      <span id="callSub" class="call-sub">HELICOPTER · PERFECT</span>
     </div>
 
-    <!-- Full Shot Arsenal Dock (click/tap OR swipe!) -->
+    <!-- Sleek Single-Line Shot Bar -->
     <div id="shotControls" class="shot-controls hidden" role="group" aria-label="Cricket shots">
-      <button class="shot-btn" type="button" data-shot="sweep" title="Sweep (Swipe ↙ or Key 1)">
-        <span class="shot-key">↙ · 1</span>
-        <span class="shot-name">SWEEP</span>
-      </button>
-      <button class="shot-btn" type="button" data-shot="pull" title="Pull / Hook (Swipe ← or Key A)">
-        <span class="shot-key">← · A</span>
-        <span class="shot-name">PULL</span>
-      </button>
-      <button class="shot-btn" type="button" data-shot="ondrive" title="On Drive (Swipe ↖ or Key Q)">
-        <span class="shot-key">↖ · Q</span>
-        <span class="shot-name">ON DRIVE</span>
-      </button>
-      <button class="shot-btn shot-btn-primary" type="button" data-shot="straight" title="Straight Drive (Swipe ↑ or Space)">
-        <span class="shot-key">↑ · SPC</span>
-        <span class="shot-name">STRAIGHT</span>
-      </button>
-      <button class="shot-btn" type="button" data-shot="cover" title="Cover Drive (Swipe ↗ or Key E)">
-        <span class="shot-key">↗ · E</span>
-        <span class="shot-name">COVER</span>
-      </button>
-      <button class="shot-btn" type="button" data-shot="cut" title="Cut Shot (Swipe → or Key D)">
-        <span class="shot-key">→ · D</span>
-        <span class="shot-name">CUT</span>
-      </button>
-      <button class="shot-btn shot-btn-accent" type="button" data-shot="helicopter" title="Helicopter Shot (Swipe ↘ or Key H)">
-        <span class="shot-key">↘ · H</span>
-        <span class="shot-name">HELICOPTER</span>
-      </button>
-      <button class="shot-btn" type="button" data-shot="scoop" title="Dilscoop / Ramp (Swipe ↓ or Key S)">
-        <span class="shot-key">↓ · S</span>
-        <span class="shot-name">SCOOP</span>
-      </button>
-      <button class="shot-btn shot-btn-def" type="button" data-shot="defend" title="Defensive Block (Key B)">
-        <span class="shot-key">B</span>
-        <span class="shot-name">DEFEND</span>
-      </button>
+      <button class="shot-btn" type="button" data-shot="sweep" title="Sweep (Swipe ↙ or 1)">SWEEP</button>
+      <button class="shot-btn" type="button" data-shot="pull" title="Pull (Swipe ← or A)">PULL</button>
+      <button class="shot-btn" type="button" data-shot="ondrive" title="On Drive (Swipe ↖ or Q)">ON</button>
+      <button class="shot-btn shot-btn-primary" type="button" data-shot="straight" title="Straight Drive (Swipe ↑ or Space)">STRAIGHT</button>
+      <button class="shot-btn" type="button" data-shot="cover" title="Cover Drive (Swipe ↗ or E)">COVER</button>
+      <button class="shot-btn" type="button" data-shot="cut" title="Cut Shot (Swipe → or D)">CUT</button>
+      <button class="shot-btn shot-btn-accent" type="button" data-shot="helicopter" title="Helicopter Shot (Swipe ↘ or H)">HELI</button>
+      <button class="shot-btn" type="button" data-shot="scoop" title="Dilscoop (Swipe ↓ or S)">SCOOP</button>
+      <button class="shot-btn shot-btn-def" type="button" data-shot="defend" title="Defend (B)">DEFEND</button>
     </div>
 
     <!-- Start Overlay -->
