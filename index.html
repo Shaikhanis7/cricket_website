@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -75,6 +75,9 @@
       <span id="ballSpeedLabel" class="ball-speed">138 km/h</span>
     </div>
 
+    <!-- RC-Style Chase Status Bar (2nd innings) -->
+    <div id="chaseBar" class="chase-bar hidden" aria-live="polite"></div>
+
     <!-- Loft Toggle (visible while batting) -->
     <div id="powerToggleWrap" class="power-toggle-wrap hidden">
       <button id="loftToggleBtn" class="loft-toggle" type="button" aria-pressed="false" title="Toggle Lofted Shots (Shift)">
@@ -134,7 +137,7 @@
       <button class="del-btn" type="button" data-del="8">CUTTER</button>
     </div>
 
-    <!-- Start Overlay -->
+    <!-- Start Overlay (Overs + Toss only) -->
     <main id="startOverlay" class="overlay">
       <div class="overlay-card start-card">
         <div class="brand-mark" aria-hidden="true">
@@ -146,26 +149,14 @@
           </svg>
         </div>
         <h1>CREASE MASTER 3D</h1>
-        <p class="subtitle">Bat with 14 authentic shots or bowl 9 deliveries against the AI in a full 3D floodlit stadium.</p>
+        <p class="subtitle">Pick your overs, win the toss, and battle a smart RC-style AI opponent.</p>
 
-        <div class="section-label">CHOOSE ROLE</div>
-        <div class="role-selector" role="group" aria-label="Select role">
-          <button class="role-btn active" type="button" data-role="bat">
-            <strong>BAT</strong>
-            <span>14 shots</span>
+        <div class="section-label">SELECT OVERS</div>
+        <div class="mode-selector" role="group" aria-label="Select overs">
+          <button class="mode-btn" type="button" data-mode="one">
+            <strong>1 Over</strong>
+            <span>6 balls · 2 wkts</span>
           </button>
-          <button class="role-btn" type="button" data-role="bowl">
-            <strong>BOWL</strong>
-            <span>9 balls</span>
-          </button>
-          <button class="role-btn" type="button" data-role="match">
-            <strong>MATCH</strong>
-            <span>Bat + Bowl</span>
-          </button>
-        </div>
-
-        <div class="section-label">FORMAT</div>
-        <div class="mode-selector" role="group" aria-label="Select match format">
           <button class="mode-btn active" type="button" data-mode="blitz">
             <strong>2 Overs</strong>
             <span>12 balls · 3 wkts</span>
@@ -174,15 +165,37 @@
             <strong>5 Overs</strong>
             <span>30 balls · 5 wkts</span>
           </button>
-          <button class="mode-btn" type="button" data-mode="endless">
-            <strong>Endless</strong>
-            <span>Until all out</span>
-          </button>
         </div>
 
-        <button id="playBtn" class="cta-btn" type="button">PLAY</button>
+        <button id="playBtn" class="cta-btn" type="button">GO TO TOSS</button>
       </div>
     </main>
+
+    <!-- Coin Toss Overlay -->
+    <section id="tossOverlay" class="overlay hidden" aria-label="Coin toss">
+      <div class="overlay-card toss-card">
+        <p class="summary-tag">MATCH TOSS</p>
+        <div class="coin-stage">
+          <div id="tossCoin" class="coin">
+            <span id="coinFaceText">H</span>
+          </div>
+        </div>
+        <h2 id="tossHeading" class="toss-heading">CALL THE TOSS</h2>
+        <p id="tossSub" class="final-meta">Choose Heads or Tails to decide who bats first.</p>
+
+        <div id="tossCallBtns" class="toss-btn-row">
+          <button id="headsBtn" class="cta-btn" type="button">HEADS</button>
+          <button id="tailsBtn" class="cta-btn" type="button">TAILS</button>
+        </div>
+
+        <div id="tossChoiceBtns" class="toss-btn-row hidden">
+          <button id="chooseBatBtn" class="cta-btn" type="button">BAT FIRST</button>
+          <button id="chooseBowlBtn" class="cta-btn" type="button">BOWL FIRST</button>
+        </div>
+
+        <button id="tossStartBtn" class="cta-btn hidden" type="button">START MATCH</button>
+      </div>
+    </section>
 
     <!-- Innings Break / Summary Overlay -->
     <section id="gameOverOverlay" class="overlay hidden" aria-label="Match summary">
@@ -215,6 +228,6 @@
     </section>
   </div>
 
-  <script src="game.js?v=5"></script>
+  <script src="game.js?v=6"></script>
 </body>
 </html>

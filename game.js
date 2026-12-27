@@ -55,6 +55,20 @@
 
   const startOverlay = document.getElementById('startOverlay');
   const roleButtons = Array.from(document.querySelectorAll('.role-btn'));
+  const chaseBar = document.getElementById('chaseBar');
+  const tossOverlay = document.getElementById('tossOverlay');
+  const tossCoin = document.getElementById('tossCoin');
+  const coinFaceText = document.getElementById('coinFaceText');
+  const tossHeading = document.getElementById('tossHeading');
+  const tossSub = document.getElementById('tossSub');
+  const tossCallBtns = document.getElementById('tossCallBtns');
+  const headsBtn = document.getElementById('headsBtn');
+  const tailsBtn = document.getElementById('tailsBtn');
+  const tossChoiceBtns = document.getElementById('tossChoiceBtns');
+  const chooseBatBtn = document.getElementById('chooseBatBtn');
+  const chooseBowlBtn = document.getElementById('chooseBowlBtn');
+  const tossStartBtn = document.getElementById('tossStartBtn');
+
   const modeButtons = Array.from(document.querySelectorAll('.mode-btn'));
   const playBtn = document.getElementById('playBtn');
 
@@ -80,9 +94,9 @@
 
   // ---------- Game Config ----------
   const MODES = {
+    one: { label: '1 OVER', maxBalls: 6, maxWickets: 2 },
     blitz: { label: '2 OVERS', maxBalls: 12, maxWickets: 3 },
     classic: { label: '5 OVERS', maxBalls: 30, maxWickets: 5 },
-    endless: { label: 'ENDLESS', maxBalls: Infinity, maxWickets: 3 },
   };
 
   // World constants in meters (+X off-side/right, +Y up, +Z down pitch toward bowler)
@@ -479,9 +493,16 @@
     if (matchTarget !== null) {
       targetLabel.textContent = 'TARGET';
       bestValue.textContent = String(matchTarget);
+      const needed = Math.max(0, matchTarget - score);
+      const ballsLeft = Math.max(0, mode.maxBalls - ballsFaced);
+      const rrr = ballsLeft > 0 ? ((needed / ballsLeft) * 6).toFixed(1) : '0.0';
+      const who = activeRole === 'bat' ? 'YOU NEED' : 'AI NEEDS';
+      chaseBar.textContent = `${who} ${needed} FROM ${ballsLeft} · RRR ${rrr}`;
+      chaseBar.classList.remove('hidden');
     } else {
       targetLabel.textContent = activeRole === 'bat' ? 'BEST' : 'WKTS';
       bestValue.textContent = activeRole === 'bat' ? String(Math.max(getBest(`${selectedMode}_bat`), score)) : String(wickets);
+      chaseBar.classList.add('hidden');
     }
     modeValue.textContent = mode.label;
 
@@ -566,14 +587,25 @@
     fielders.forEach((f) => { f.x = f.homeX; f.z = f.homeZ; });
 
     if (activeRole === 'bat') {
-      currentDelivery = DELIVERIES[Math.floor(Math.random() * DELIVERIES.length)];
-      currentSpeedKmh = Math.round(currentDelivery.speedMin + Math.random() * (currentDelivery.speedMax - currentDelivery.speedMin));
+      // RC-Style Adaptive AI Bowler: reads player's scoring rate & attacks with yorkers/bouncers/cutters/spin
+      const rr = ballsFaced > 0 ? (score / ballsFaced) * 6 : 0;
+      const toughPool = [3, 4, 8, 7, 1, 2]; // yorker, bouncer, cutter, googly, swingers
+      const normalPool = [0, 1, 2, 5, 6, 3, 4];
+      const useTough = rr >= 10 || (overHistory.slice(-2).some((b) => b === 4 || b === 6));
+      const pool = useTough ? toughPool : normalPool;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      currentDelivery = DELIVERIES[pick];
+      currentSpeedKmh = Math.round(
+        currentDelivery.speedMin +
+        (useTough ? 0.55 : 0.2) * (currentDelivery.speedMax - currentDelivery.speedMin) +
+        Math.random() * (currentDelivery.speedMax - currentDelivery.speedMin) * 0.45
+      );
       ballTypeLabel.textContent = currentDelivery.name;
       ballSpeedLabel.textContent = `${currentSpeedKmh} km/h`;
       ballInfo.classList.remove('hidden');
 
-      const targetX = (Math.random() - 0.5) * 0.92;
-      const bounceZ = currentDelivery.bounceZ + (Math.random() - 0.5) * 0.9;
+      const targetX = (Math.random() - 0.5) * (useTough ? 0.62 : 0.92);
+      const bounceZ = currentDelivery.bounceZ + (Math.random() - 0.5) * (useTough ? 0.55 : 0.95);
       const bounceX = targetX - currentDelivery.turn * 0.22;
 
       setupBallTrajectory(bounceX, Math.min(12.2, Math.max(1.1, bounceZ)), currentSpeedKmh);
@@ -656,7 +688,8 @@
     batter.swingTime = 0;
     batter.shotKey = shotKey;
     batter.loft = forceLoft || loftHeld || loftToggleActive;
-    batter.targetShiftX = shot.shiftX;
+    // Negate shiftX so batter steps right on screen-right shots & left on screen-left shots
+    batter.targetShiftX = -shot.shiftX;
     sfxSwing();
 
     const btn = shotButtons.find((b) => b.dataset.shot === shotKey);
@@ -665,37 +698,50 @@
     if (phase === 'bowling' && !batter.hasHitThisBall) evaluateContact(false);
   }
 
-  // AI Batter Decision (when user is bowling!)
+  // RC-Style Adaptive AI Batter Decision (when user is bowling!)
   function runAIBatterDecision() {
     if (ball.aiChecked || batter.hasHitThisBall) return;
     ball.aiChecked = true;
 
-    // Higher accuracy & stump-targeting yorkers/bouncers fool the AI more!
+    const mode = MODES[selectedMode];
+    const remBalls = Math.max(1, mode.maxBalls - ballsFaced);
+    const needed = matchTarget !== null ? Math.max(0, matchTarget - score) : 0;
+    const rrr = matchTarget !== null ? (needed / remBalls) * 6 : 9.0;
+    const aggressive = matchTarget !== null ? (rrr >= 10 || remBalls <= 4) : (ballsFaced >= 3);
+
     const onStumps = Math.abs(ball.bounceX) <= 0.42;
-    const missChance = 0.14 + bowlAccuracy * 0.36 + (onStumps ? 0.14 : -0.05) + (currentDelivery.length === 'yorker' ? 0.12 : 0);
+    const perfectPenalty = bowlAccuracy >= 0.95 ? 0.16 : 0;
+    const missChance = Math.max(0.08, Math.min(0.68,
+      0.10 + bowlAccuracy * 0.28 + perfectPenalty +
+      (onStumps ? 0.12 : -0.06) +
+      (currentDelivery.length === 'yorker' ? 0.12 : 0) +
+      (aggressive ? 0.06 : -0.04)
+    ));
+
     const shotPool = currentDelivery.length === 'short'
-      ? ['pull', 'hook', 'cut', 'latecut']
+      ? (aggressive ? ['pull', 'hook', 'cut', 'slog'] : ['pull', 'cut', 'latecut'])
       : currentDelivery.length === 'yorker'
-      ? ['defend', 'flick', 'helicopter', 'straight']
-      : ['straight', 'cover', 'ondrive', 'sweep', 'flick', 'slog'];
+      ? (aggressive ? ['helicopter', 'scoop', 'flick', 'slog'] : ['defend', 'flick', 'straight'])
+      : (aggressive ? ['slog', 'helicopter', 'cover', 'pull', 'sweep', 'reverse'] : ['straight', 'cover', 'ondrive', 'flick', 'sweep']);
 
     const chosen = shotPool[Math.floor(Math.random() * shotPool.length)];
     batter.swinging = true;
     batter.swingTime = 0;
     batter.shotKey = chosen;
-    batter.targetShiftX = SHOTS[chosen].shiftX;
+    batter.loft = aggressive && Math.random() < 0.72;
+    batter.targetShiftX = -SHOTS[chosen].shiftX;
     sfxSwing();
 
     if (Math.random() < missChance) {
-      // AI misses the ball — let it carry toward stumps!
       return;
     }
 
-    // AI connects with quality inversely proportional to bowler accuracy
-    const qRoll = Math.random() + (1 - bowlAccuracy) * 0.35;
+    // Tough RC-style AI: punishes bad deliveries and fights hard when RRR is high!
+    const pressureBoost = aggressive ? 0.22 : 0.05;
+    const qRoll = Math.random() + (1 - bowlAccuracy) * 0.46 + pressureBoost;
     let forcedQuality = 'edge';
-    if (qRoll > 1.05) forcedQuality = 'perfect';
-    else if (qRoll > 0.62) forcedQuality = 'good';
+    if (qRoll > 1.02) forcedQuality = 'perfect';
+    else if (qRoll > 0.56) forcedQuality = 'good';
     evaluateContact(true, forcedQuality);
   }
 
@@ -760,8 +806,10 @@
       spawnParticles3D(ball.x, ball.y, ball.z, 6, '#f8fafc', 3.0);
     }
 
+    // FIX: negate sin(azRad) because batting camera right vector rx = -1,
+    // so positive azDeg (cover/cut/swipe-right) launches RIGHT on screen and negative (pull/on-drive/swipe-left) launches LEFT!
     const horiz = Math.cos(elev) * speedOut;
-    ball.vx = Math.sin(azRad) * horiz;
+    ball.vx = -Math.sin(azRad) * horiz;
     ball.vz = Math.cos(azRad) * horiz;
     ball.vy = Math.sin(elev) * speedOut + (isSix ? 5.6 : caught ? 4.8 : 0.8);
     ball.bounced = false;
@@ -847,12 +895,78 @@
     prepareNextDelivery();
   }
 
-  function startMatch() {
+  let firstInningsRole = 'bat';
+  let pendingStartRole = 'bat';
+  let tossSpinning = false;
+
+  function openToss() {
+    screen = 'toss';
+    startOverlay.classList.add('hidden');
+    gameOverOverlay.classList.add('hidden');
+    hud.classList.add('hidden');
+    ballInfo.classList.add('hidden');
+    chaseBar.classList.add('hidden');
+    shotControls.classList.add('hidden');
+    deliveryControls.classList.add('hidden');
+    powerToggleWrap.classList.add('hidden');
+    bowlMeterWrap.classList.add('hidden');
+    callBanner.classList.add('hidden');
+
+    tossCoin.classList.remove('spinning');
+    coinFaceText.textContent = 'H';
+    tossHeading.textContent = 'CALL THE TOSS';
+    tossSub.textContent = 'Choose Heads or Tails to decide who bats first.';
+    tossCallBtns.classList.remove('hidden');
+    tossChoiceBtns.classList.add('hidden');
+    tossStartBtn.classList.add('hidden');
+    tossOverlay.classList.remove('hidden');
+  }
+
+  function flipToss(userCall) {
+    if (tossSpinning) return;
+    tossSpinning = true;
+    ensureAudio();
+    tossCallBtns.classList.add('hidden');
+    tossHeading.textContent = 'FLIPPING...';
+    tossSub.textContent = `You called ${userCall.toUpperCase()}`;
+    tossCoin.classList.remove('spinning');
+    void tossCoin.offsetWidth;
+    tossCoin.classList.add('spinning');
+    playTone(880, 0.08, 'triangle', 0.14, 1320);
+
+    const result = Math.random() < 0.5 ? 'heads' : 'tails';
+    const userWon = result === userCall;
+
+    setTimeout(() => {
+      tossSpinning = false;
+      coinFaceText.textContent = result === 'heads' ? 'H' : 'T';
+      if (userWon) {
+        tossHeading.textContent = 'YOU WON THE TOSS!';
+        tossSub.textContent = `It's ${result.toUpperCase()}. Choose to bat or bowl first.`;
+        tossChoiceBtns.classList.remove('hidden');
+      } else {
+        const aiChoosesBat = Math.random() < 0.55;
+        pendingStartRole = aiChoosesBat ? 'bowl' : 'bat';
+        tossHeading.textContent = 'AI WON THE TOSS';
+        tossSub.textContent = `It's ${result.toUpperCase()}. AI elected to ${aiChoosesBat ? 'BAT' : 'BOWL'} first.`;
+        tossStartBtn.textContent = aiChoosesBat ? 'BOWL FIRST' : 'BAT FIRST';
+        tossStartBtn.classList.remove('hidden');
+      }
+    }, 1260);
+  }
+
+  function startMatchWithRole(startingRole) {
     inningsNum = 1;
+    firstInningsRole = startingRole;
     firstInningsScore = null;
     matchTarget = null;
+    tossOverlay.classList.add('hidden');
     screen = 'playing';
-    startInnings(selectedRole === 'bowl' ? 'bowl' : 'bat');
+    startInnings(startingRole);
+  }
+
+  function startMatch() {
+    openToss();
   }
 
   function finishInnings() {
@@ -862,53 +976,59 @@
     powerToggleWrap.classList.add('hidden');
     bowlMeterWrap.classList.add('hidden');
     ballInfo.classList.add('hidden');
+    chaseBar.classList.add('hidden');
     callBanner.classList.add('hidden');
 
     const completedOvers = Math.floor(ballsFaced / 6);
     const remBalls = ballsFaced % 6;
 
-    if (selectedRole === 'match' && inningsNum === 1) {
+    if (inningsNum === 1) {
       firstInningsScore = score;
       matchTarget = score + 1;
+      const nextRole = firstInningsRole === 'bat' ? 'bowl' : 'bat';
       summaryTag.textContent = 'INNINGS BREAK';
       finalScore.textContent = `${score}/${wickets}`;
-      finalMeta.textContent = `Target set for AI: ${matchTarget} runs`;
+      finalMeta.textContent = nextRole === 'bowl'
+        ? `Target set for AI: ${matchTarget} runs`
+        : `AI set ${matchTarget} runs to win`;
       stat1Label.textContent = 'FOURS'; summaryBest.textContent = String(fours);
       stat2Label.textContent = 'SIXES'; summaryFours.textContent = String(sixes);
       stat3Label.textContent = 'OVERS'; summarySixes.textContent = `${completedOvers}.${remBalls}`;
+      nextInningsBtn.textContent = nextRole === 'bowl' ? 'BOWL TO DEFEND' : 'BAT TO CHASE';
       nextInningsBtn.classList.remove('hidden');
       playAgainBtn.classList.add('hidden');
-    } else if (selectedRole === 'match' && inningsNum === 2) {
-      const won = score < matchTarget;
-      summaryTag.textContent = won ? 'VICTORY!' : 'DEFEAT';
-      finalScore.textContent = won ? `WON BY ${matchTarget - 1 - score} RUNS` : `AI CHASED ${matchTarget}`;
-      finalMeta.textContent = `You: ${firstInningsScore} · AI: ${score}/${wickets} (${completedOvers}.${remBalls} ov)`;
-      stat1Label.textContent = 'WKTS'; summaryBest.textContent = String(wickets);
-      stat2Label.textContent = 'DOTS'; summaryFours.textContent = String(dotsBowled);
-      stat3Label.textContent = 'OVERS'; summarySixes.textContent = `${completedOvers}.${remBalls}`;
-      nextInningsBtn.classList.add('hidden');
-      playAgainBtn.classList.remove('hidden');
-    } else if (activeRole === 'bowl') {
-      const bestW = Math.max(getBest(`${selectedMode}_wkts`), wickets);
-      setBest(`${selectedMode}_wkts`, bestW);
-      summaryTag.textContent = 'BOWLING SPELL DONE';
-      finalScore.textContent = `${wickets}-${score}`;
-      finalMeta.textContent = `${completedOvers}.${remBalls} Overs · ${dotsBowled} Dot Balls`;
-      stat1Label.textContent = 'BEST WKTS'; summaryBest.textContent = String(bestW);
-      stat2Label.textContent = 'DOTS'; summaryFours.textContent = String(dotsBowled);
-      stat3Label.textContent = 'RUNS'; summarySixes.textContent = String(score);
-      nextInningsBtn.classList.add('hidden');
-      playAgainBtn.classList.remove('hidden');
     } else {
-      const best = Math.max(getBest(`${selectedMode}_bat`), score);
-      setBest(`${selectedMode}_bat`, best);
-      const sr = ballsFaced > 0 ? ((score / ballsFaced) * 100).toFixed(1) : '0.0';
-      summaryTag.textContent = wickets >= MODES[selectedMode].maxWickets ? 'ALL OUT' : 'INNINGS COMPLETE';
-      finalScore.textContent = `${score}/${wickets}`;
-      finalMeta.textContent = `${completedOvers}.${remBalls} Overs · Strike Rate ${sr}`;
-      stat1Label.textContent = 'BEST'; summaryBest.textContent = String(best);
-      stat2Label.textContent = 'FOURS'; summaryFours.textContent = String(fours);
-      stat3Label.textContent = 'SIXES'; summarySixes.textContent = String(sixes);
+      const userChasing = firstInningsRole === 'bowl';
+      let userWon = false;
+      let marginText = '';
+      if (userChasing) {
+        userWon = score >= matchTarget;
+        const wktsLeft = MODES[selectedMode].maxWickets - wickets;
+        marginText = userWon
+          ? `WON BY ${wktsLeft} WKT${wktsLeft === 1 ? '' : 'S'}`
+          : score === firstInningsScore
+          ? 'MATCH TIED'
+          : `LOST BY ${firstInningsScore - score} RUNS`;
+        summaryTag.textContent = userWon ? 'VICTORY!' : score === firstInningsScore ? 'TIED MATCH' : 'DEFEAT';
+        finalScore.textContent = marginText;
+        finalMeta.textContent = `AI: ${firstInningsScore} · You: ${score}/${wickets} (${completedOvers}.${remBalls} ov)`;
+        stat1Label.textContent = 'FOURS'; summaryBest.textContent = String(fours);
+        stat2Label.textContent = 'SIXES'; summaryFours.textContent = String(sixes);
+        stat3Label.textContent = 'OVERS'; summarySixes.textContent = `${completedOvers}.${remBalls}`;
+      } else {
+        userWon = score < matchTarget;
+        marginText = userWon
+          ? `WON BY ${matchTarget - 1 - score} RUNS`
+          : score === firstInningsScore
+          ? 'MATCH TIED'
+          : `AI CHASED ${matchTarget}`;
+        summaryTag.textContent = userWon ? 'VICTORY!' : score === firstInningsScore ? 'TIED MATCH' : 'DEFEAT';
+        finalScore.textContent = marginText;
+        finalMeta.textContent = `You: ${firstInningsScore} · AI: ${score}/${wickets} (${completedOvers}.${remBalls} ov)`;
+        stat1Label.textContent = 'WKTS'; summaryBest.textContent = String(wickets);
+        stat2Label.textContent = 'DOTS'; summaryFours.textContent = String(dotsBowled);
+        stat3Label.textContent = 'OVERS'; summarySixes.textContent = `${completedOvers}.${remBalls}`;
+      }
       nextInningsBtn.classList.add('hidden');
       playAgainBtn.classList.remove('hidden');
     }
@@ -942,13 +1062,18 @@
     selectedMode = btn.dataset.mode;
   }));
 
-  playBtn.addEventListener('click', () => { ensureAudio(); startMatch(); });
-  playAgainBtn.addEventListener('click', () => { ensureAudio(); startMatch(); });
+  playBtn.addEventListener('click', () => { ensureAudio(); openToss(); });
+  headsBtn.addEventListener('click', () => flipToss('heads'));
+  tailsBtn.addEventListener('click', () => flipToss('tails'));
+  chooseBatBtn.addEventListener('click', () => { ensureAudio(); startMatchWithRole('bat'); });
+  chooseBowlBtn.addEventListener('click', () => { ensureAudio(); startMatchWithRole('bowl'); });
+  tossStartBtn.addEventListener('click', () => { ensureAudio(); startMatchWithRole(pendingStartRole); });
+  playAgainBtn.addEventListener('click', () => { ensureAudio(); openToss(); });
   nextInningsBtn.addEventListener('click', () => {
     ensureAudio();
     inningsNum = 2;
     screen = 'playing';
-    startInnings('bowl');
+    startInnings(firstInningsRole === 'bat' ? 'bowl' : 'bat');
   });
 
   function goToMenu() {
@@ -956,8 +1081,10 @@
     matchTarget = null;
     firstInningsScore = null;
     gameOverOverlay.classList.add('hidden');
+    tossOverlay.classList.add('hidden');
     hud.classList.add('hidden');
     ballInfo.classList.add('hidden');
+    chaseBar.classList.add('hidden');
     shotControls.classList.add('hidden');
     deliveryControls.classList.add('hidden');
     powerToggleWrap.classList.add('hidden');
